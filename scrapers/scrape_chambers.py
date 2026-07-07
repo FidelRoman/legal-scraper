@@ -103,16 +103,53 @@ def scrape(year, headless=True, limit=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--year", type=int, default=2027)
-    ap.add_argument("--out", default="chambers_peru.csv")
+    ap.add_argument("--out", default="data/chambers_peru.csv")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     a = ap.parse_args()
     rows = scrape(a.year, headless=not a.headed, limit=a.limit)
+    
+    # Asegurar que la carpeta data existe
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    
+    # Escribir localmente a CSV
     with open(a.out, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["Año", "Tier", "Segment", "Title", "Ranking", "URL", "Years_ranked"])
         w.writeheader()
         w.writerows(rows)
     print(f"\nTOTAL: {len(rows)} filas -> {a.out}", file=sys.stderr)
+
+    # Subir a Google Sheets
+    try:
+        import gspread
+        creds_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools.json")
+        if os.path.exists(creds_path):
+            print("Subiendo resultados a Google Sheets...", file=sys.stderr)
+            gc = gspread.service_account(filename=creds_path)
+            sh = gc.open_by_key("1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg")
+            ws = sh.worksheet("Chambers Firms")
+            
+            sheet_rows = []
+            for r in rows:
+                sheet_rows.append([
+                    int(r["Año"]),
+                    int(float(r["Tier"])) if r["Tier"] is not None else None,
+                    r["Segment"],
+                    r["Title"],
+                    "",  # Description
+                    "",  # Practice Head
+                    "",  # Testimonials
+                    "",  # Key Clients
+                    r["Years_ranked"] or "",  # Work Highlights (holds Years_ranked)
+                    r["Ranking"]
+                ])
+            ws.append_rows(sheet_rows, value_input_option="RAW")
+            print(f"Subido exitosamente a Google Sheets ('Chambers Firms'): {len(sheet_rows)} filas.", file=sys.stderr)
+        else:
+            print(f"No se encontró tools.json en {creds_path}, omitiendo subida a Google Sheets.", file=sys.stderr)
+    except Exception as e:
+        print(f"Error subiendo a Google Sheets: {e}", file=sys.stderr)
+
 
 
 if __name__ == "__main__":
