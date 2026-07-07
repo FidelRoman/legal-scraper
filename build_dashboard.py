@@ -76,7 +76,6 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
   <div class="lx-c">
     <div class="lx-f"><span>Año</span><div class="lx-s" id="sy"></div></div>
     <div class="lx-f"><span>Fuente</span><div class="lx-s" id="ss"></div></div>
-    <div class="lx-f"><span>Practice area</span><select id="sp"></select></div>
   </div>
 
 
@@ -97,10 +96,11 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
       </div>
     </div>
   </div>
+  <div class="lx-f" style="margin-bottom:.3rem"><span>Practice area</span><select id="sp" style="min-width:280px;max-width:100%"></select></div>
   <div class="lx-sub" id="mps"></div>
   <div id="matp"></div>
 
-  <div class="lx-h"><i class="ti ti-chart-line" aria-hidden="true"></i>Evolucion de una marca</div>
+  <div class="lx-h"><i class="ti ti-chart-line" aria-hidden="true"></i>Evolución de una firma</div>
   <div class="lx-f" style="margin-bottom:.3rem"><span>Firma</span><select id="sf" style="min-width:280px;max-width:100%"></select></div>
   <div class="lx-sub" id="evs"></div>
   <div style="display:flex;flex-wrap:wrap;gap:16px;margin:2px 0 8px;font-size:12px;color:var(--text-secondary)">
