@@ -1,0 +1,12 @@
+# Credenciales de Google Sheets
+tools.json
+
+# Entorno virtual y caché
+__pycache__/
+*.pyc
+.env
+.venv/
+env/
+
+# Archivos de datos locales (opcional si no quieres subirlos)
+data/
