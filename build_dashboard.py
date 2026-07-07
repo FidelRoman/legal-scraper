@@ -78,11 +78,7 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
     <div class="lx-f"><span>Fuente</span><div class="lx-s" id="ss"></div></div>
     <div class="lx-f"><span>Practice area</span><select id="sp"></select></div>
   </div>
-  <div class="lx-h"><i class="ti ti-trophy" aria-hidden="true"></i>Ranking de marcas<span style="flex:1"></span>
-    <div class="lx-s" id="sm"><button data-m="0" class="on">Total rankings</button><button data-m="1">Tier 1</button></div>
-  </div>
-  <div class="lx-sub" id="lbs"></div>
-  <div style="position:relative;width:100%;height:470px"><canvas id="cL" role="img" aria-label="Barras de firmas con mas rankings"></canvas></div>
+
 
   <div class="lx-h" style="margin-top:1.3rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
     <span style="display:inline-flex; align-items:center; gap:8px"><i class="ti ti-users" aria-hidden="true"></i>Comparación de firmas por practice area</span>
@@ -272,7 +268,7 @@ fetch(CSV_URL)
 
 function initDashboard(F, P, CE, Y, S) {
   var TC={1:['#0C447C','#fff'],2:['#185FA5','#fff'],3:['#378ADD','#fff'],4:['#85B7EB','#042C53'],5:['#B5D4F4','#042C53'],6:['#CFCDBF','#2C2C2A'],7:['#B4B2A9','#2C2C2A']};
-  var st={y: Y.length - 1, s:'all', p:'all', m:0, f:0};
+  var st={y: Y.length - 1, s:'all', p:'all', f:0};
   var cs=getComputedStyle(document.documentElement);function tk(n,d){var v=cs.getPropertyValue(n).trim();return v||d;}
   var dk=matchMedia('(prefers-color-scheme: dark)').matches;
   var ink=tk('--text-primary',dk?'#fff':'#111'),grid=dk?'#2c2c2a':'#e1e0d9';
@@ -309,16 +305,7 @@ function initDashboard(F, P, CE, Y, S) {
     var k=[['Total rankings',f2(t)],['Marcas unicas',f2(Object.keys(uf).length)],['Rankings Tier 1',f2(t1)],['Comparten Tier 1',''+pct+'%']];
     document.getElementById('kp').innerHTML=k.map(function(x){return '<div class="lx-kc"><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>';}).join('');}
 
-  var chL=null;
-  function lead(){var agg={};CE.forEach(function(c){if(srcOk(c)&&pOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v&&(!st.m||v===1))agg[c[0]]=(agg[c[0]]||0)+1;});});
-    var a=Object.keys(agg).map(function(k){return [+k,agg[k]];}).sort(function(x,y){return y[1]-x[1];}).slice(0,15);
-    document.getElementById('lbs').textContent=(st.m?'Firmas con mas rankings en Tier/Band 1':'Firmas con mas rankings')+' · '+(st.y==='all'?'todos los años':Y[st.y])+' · '+(st.s==='all'?'todas las fuentes':S[st.s])+(st.p==='all'?'':' · '+P[st.p]);
-    if(chL)chL.destroy();
-    chL=new Chart(document.getElementById('cL'),{type:'bar',data:{labels:a.map(function(x){return F[x[0]];}),datasets:[{data:a.map(function(x){return x[1];}),backgroundColor:'#2a78d6',borderRadius:4,maxBarThickness:22}]},
-      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
-        plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return ' '+c.parsed.x+' ranking'+(c.parsed.x===1?'':'s');}}}},
-        scales:{x:{grid:{color:grid},ticks:{precision:0},border:{display:false}},y:{grid:{display:false},ticks:{color:ink,font:{size:12}},border:{display:false}}}
-      }});}
+
 
   function series(f,s,t1){
     var o = Y.map(function(){ return 0; });
@@ -432,7 +419,7 @@ function initDashboard(F, P, CE, Y, S) {
     document.getElementById('dtb').innerHTML=rs.slice(0,60).map(function(r){return '<tr><td>'+r[0]+'</td><td>'+S[r[1]]+'</td><td class="pa" style="text-align:left" title="'+F[r[2]]+'">'+F[r[2]]+'</td><td class="pa" style="text-align:left" title="'+P[r[3]]+'">'+P[r[3]]+'</td><td>'+tbadge(r[4])+'</td></tr>';}).join('');
     document.getElementById('dtn').textContent=rs.length>60?('Mostrando 60 de '+f2(rs.length)+'. Afina los filtros o usa una practice area.'):'';}
 
-  function render(){kpis();lead();movers();table();matp();
+  function render(){kpis();movers();table();matp();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
@@ -442,7 +429,7 @@ function initDashboard(F, P, CE, Y, S) {
 
   var sp=document.getElementById('sp');sp.innerHTML='<option value="all">Todas</option>'+P.map(function(p,i){return '<option value="'+i+'">'+p+'</option>';}).join('');
   sp.onchange=function(){st.p=this.value==='all'?'all':+this.value;render();};
-  document.querySelectorAll('#sm button').forEach(function(b){b.onclick=function(){st.m=+b.dataset.m;document.querySelectorAll('#sm button').forEach(function(x){x.classList.remove('on');});b.classList.add('on');lead();};});
+
   var sf=document.getElementById('sf');sf.innerHTML=F.map(function(f,i){return '<option value="'+i+'">'+f+'</option>';}).join('');
   sf.onchange=function(){st.f=+this.value;renderFirm();};
   (function(){var c={};CE.forEach(function(x){Y.forEach(function(_, y){if(tier(x,y))c[x[0]]=(c[x[0]]||0)+1;});});st.f=+Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];sf.value=st.f;})();
