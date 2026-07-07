@@ -46,6 +46,22 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
 .lx-sep{border-left:.5px solid var(--border-strong)}
 @keyframes spin { 100% { transform: rotate(360deg); } }
 @media(max-width:520px){.lx-mv{grid-template-columns:1fr}}
+
+/* CSS del Dropdown de Firmas */
+.lx-dd{position:relative;display:inline-block}
+.lx-dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 10px;font-size:12.5px;cursor:pointer;outline:none;user-select:none}
+.lx-dd-btn:hover{background:var(--surface-1)}
+.lx-dd-menu{display:none;position:absolute;right:0;top:100%;z-index:1000;width:250px;background:var(--surface-2);border:.5px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,0.15);padding:10px;margin-top:6px;box-sizing:border-box}
+.lx-dd.open .lx-dd-menu{display:block}
+.lx-dd-search{width:100%;height:30px;border:.5px solid var(--border);border-radius:4px;padding:0 8px;font-size:12px;background:var(--surface-1);color:var(--text-primary);outline:none;box-sizing:border-box}
+.lx-dd-actions{display:flex;justify-content:space-between;margin-top:6px;padding:2px 4px;font-size:11px;border-bottom:.5px solid var(--border);padding-bottom:6px}
+.lx-dd-action-btn{color:var(--text-accent);cursor:pointer;font-weight:500}
+.lx-dd-action-btn:hover{text-decoration:underline}
+.lx-dd-list{max-height:180px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.lx-dd-item{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 6px;border-radius:4px;cursor:pointer;color:var(--text-primary);user-select:none;text-align:left}
+.lx-dd-item:hover{background:var(--surface-1)}
+.lx-dd-item input{margin:0;cursor:pointer}
+.lx-dd-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 
 <!-- Spinner de Carga -->
@@ -68,7 +84,23 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
   <div class="lx-sub" id="lbs"></div>
   <div style="position:relative;width:100%;height:470px"><canvas id="cL" role="img" aria-label="Barras de firmas con mas rankings"></canvas></div>
 
-  <div class="lx-h" style="margin-top:1.3rem"><i class="ti ti-users" aria-hidden="true"></i>Comparación de firmas por practice area</div>
+  <div class="lx-h" style="margin-top:1.3rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><i class="ti ti-users" aria-hidden="true"></i>Comparación de firmas por practice area</span>
+    <div class="lx-dd" id="lx-dd-firms">
+      <button class="lx-dd-btn" id="lx-dd-btn-firms">
+        <span>Comparar: Todas</span>
+        <i class="ti ti-chevron-down" style="font-size:11px; margin-left:4px"></i>
+      </button>
+      <div class="lx-dd-menu" id="lx-dd-menu-firms">
+        <input type="text" class="lx-dd-search" id="lx-dd-search-firms" placeholder="Buscar firma...">
+        <div class="lx-dd-actions">
+          <span class="lx-dd-action-btn" id="lx-dd-all-firms">Seleccionar todas</span>
+          <span class="lx-dd-action-btn" id="lx-dd-none-firms">Limpiar</span>
+        </div>
+        <div class="lx-dd-list" id="lx-dd-list-firms"></div>
+      </div>
+    </div>
+  </div>
   <div class="lx-sub" id="mps"></div>
   <div id="matp"></div>
 
@@ -340,10 +372,34 @@ function initDashboard(F, P, CE, Y, S) {
     document.getElementById('hms').innerHTML='Tier/Band de <b style="font-weight:500;color:var(--text-primary)">'+F[f]+'</b> por año y practica. Mas oscuro = mejor posicion · = no rankeada.';}
 
   function matp(){var host=document.getElementById('matp');
-    if(st.p==='all'){document.getElementById('mps').textContent='Elige una practice area en Filtros para comparar las firmas rankeadas en ella.';host.innerHTML='';return;}
+    var dd = document.getElementById('lx-dd-firms');
+    if (st.p === 'all') {
+      if (dd) dd.style.display = 'none';
+      document.getElementById('mps').textContent='Elige una practice area en Filtros para comparar las firmas rankeadas en ella.';
+      host.innerHTML='';
+      return;
+    } else {
+      if (dd) dd.style.display = 'block';
+    }
     var p=st.p,srcs=st.s==='all'?[0,1,2]:[st.s],byf={};
     CE.forEach(function(c){if(c[1]===p&&srcOk(c)){var k=c[0];if(!byf[k])byf[k]={0:Y.map(function(){return 0;}),1:Y.map(function(){return 0;}),2:Y.map(function(){return 0;})};byf[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
+    
+    // Inyectar las firmas seleccionadas a la comparación, incluso si no tienen rankings en esta práctica
+    if (typeof selectedFirms !== 'undefined' && selectedFirms.size > 0) {
+      selectedFirms.forEach(function(k){
+        if (!byf[k]) {
+          byf[k] = {0:Y.map(function(){return 0;}),1:Y.map(function(){return 0;}),2:Y.map(function(){return 0;})};
+        }
+      });
+    }
+    
     var ks=Object.keys(byf).map(Number);
+    
+    // Filtrar a mostrar sólo las seleccionadas
+    if (typeof selectedFirms !== 'undefined' && selectedFirms.size > 0) {
+      ks = ks.filter(function(k){ return selectedFirms.has(k); });
+    }
+    
     if(!ks.length){document.getElementById('mps').textContent='Sin firmas rankeadas en esta practica con el filtro actual.';host.innerHTML='';return;}
     var currIdx = Y.length - 1;
     function bestAt(k){var vals=srcs.map(function(s){return (byf[k][s]||Y.map(function(){return 0;}))[currIdx];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
@@ -390,6 +446,103 @@ function initDashboard(F, P, CE, Y, S) {
   var sf=document.getElementById('sf');sf.innerHTML=F.map(function(f,i){return '<option value="'+i+'">'+f+'</option>';}).join('');
   sf.onchange=function(){st.f=+this.value;renderFirm();};
   (function(){var c={};CE.forEach(function(x){Y.forEach(function(_, y){if(tier(x,y))c[x[0]]=(c[x[0]]||0)+1;});});st.f=+Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];sf.value=st.f;})();
+  
+  // LOGICA DEL DROPDOWN MULTI-SELECT DE COMPARACION DE FIRMAS
+  var selectedFirms = new Set();
+  function updateDropdownLabel() {
+    var btnSpan = document.querySelector('#lx-dd-btn-firms span');
+    if (selectedFirms.size === 0) {
+      btnSpan.textContent = 'Comparar: Todas';
+    } else if (selectedFirms.size === 1) {
+      var firstIdx = Array.from(selectedFirms)[0];
+      btnSpan.textContent = 'Comparar: ' + F[firstIdx];
+    } else {
+      btnSpan.textContent = 'Comparar: ' + selectedFirms.size + ' firmas';
+    }
+  }
+  function rebuildFirmsList() {
+    var list = document.getElementById('lx-dd-list-firms');
+    if (!list) return;
+    list.innerHTML = '';
+    F.forEach(function(firmName, idx) {
+      var label = document.createElement('label');
+      label.className = 'lx-dd-item';
+      var chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = selectedFirms.has(idx);
+      chk.onchange = function() {
+        if (this.checked) {
+          selectedFirms.add(idx);
+        } else {
+          selectedFirms.delete(idx);
+        }
+        updateDropdownLabel();
+        matp();
+      };
+      var span = document.createElement('span');
+      span.textContent = firmName;
+      span.title = firmName;
+      label.appendChild(chk);
+      label.appendChild(span);
+      list.appendChild(label);
+    });
+    updateDropdownLabel();
+  }
+  
+  var ddBtn = document.getElementById('lx-dd-btn-firms');
+  if (ddBtn) {
+    ddBtn.onclick = function(e) {
+      e.stopPropagation();
+      document.getElementById('lx-dd-firms').classList.toggle('open');
+    };
+  }
+  var ddSearch = document.getElementById('lx-dd-search-firms');
+  if (ddSearch) {
+    ddSearch.oninput = function() {
+      var query = this.value.toLowerCase().trim();
+      var items = document.querySelectorAll('#lx-dd-list-firms .lx-dd-item');
+      items.forEach(function(item) {
+        var text = item.textContent.toLowerCase();
+        if (text.indexOf(query) !== -1) {
+          item.style.display = 'flex';
+        } else {
+          item.style.display = 'none';
+        }
+      });
+    };
+  }
+  var ddAll = document.getElementById('lx-dd-all-firms');
+  if (ddAll) {
+    ddAll.onclick = function() {
+      var chks = document.querySelectorAll('#lx-dd-list-firms input');
+      chks.forEach(function(c, idx) {
+        c.checked = true;
+        selectedFirms.add(idx);
+      });
+      updateDropdownLabel();
+      matp();
+    };
+  }
+  var ddNone = document.getElementById('lx-dd-none-firms');
+  if (ddNone) {
+    ddNone.onclick = function() {
+      var chks = document.querySelectorAll('#lx-dd-list-firms input');
+      chks.forEach(function(c) {
+        c.checked = false;
+      });
+      selectedFirms.clear();
+      updateDropdownLabel();
+      matp();
+    };
+  }
+  document.addEventListener('click', function(e) {
+    var dd = document.getElementById('lx-dd-firms');
+    if (dd && !dd.contains(e.target)) {
+      dd.classList.remove('open');
+    }
+  });
+  
+  rebuildFirmsList();
   render();renderFirm();
 }
 })();
