@@ -318,7 +318,7 @@ function initDashboard(F, P, CE, Y, S) {
   }
   var tagTitle = document.getElementById('lx-tag-title');
   if (tagTitle) {
-    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1] + ' · fuente: Google Sheets (tiempo real)';
+    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1];
   }
 
   function seg(id,opts,cur,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(o.v===cur)b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}

@@ -292,7 +292,7 @@ function initDashboard(F, P, CE, Y, S) {
   }
   var tagTitle = document.getElementById('lx-tag-title');
   if (tagTitle) {
-    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1] + ' · fuente: Google Sheets (tiempo real)';
+    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1];
   }
 
   function seg(id,opts,cur,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(o.v===cur)b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}
@@ -559,7 +559,7 @@ STANDALONE = ('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
   '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.5.0/tabler-icons.min.css">'
   '<style>' + VARS + '</style></head><body><div class="page">'
   '<h1>Rankings legales · Peru</h1>'
-  '<p class="tag" id="lx-tag-title">Legal 500, Chambers y Leaders League · fuente: Google Sheets (tiempo real)</p>'
+  '<p class="tag" id="lx-tag-title">Legal 500, Chambers y Leaders League</p>'
   + CORE_RENDERED + '</div>'
   '<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-mode","dark");</script>'
   '</body></html>')

@@ -8,7 +8,7 @@ body{background:var(--surface-0);margin:0;padding:24px 20px 60px}
 .page{max-width:900px;margin:0 auto}
 h1{font-size:22px;font-weight:500;color:var(--text-primary);margin:0 0 4px}
 .tag{color:var(--text-secondary);font-size:13px;margin:0 0 8px}
-select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 8px;font-size:13px}</style></head><body><div class="page"><h1>Rankings legales · Peru</h1><p class="tag" id="lx-tag-title">Legal 500, Chambers y Leaders League · fuente: Google Sheets (tiempo real)</p><h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers y Leaders League)</h2>
+select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 8px;font-size:13px}</style></head><body><div class="page"><h1>Rankings legales · Peru</h1><p class="tag" id="lx-tag-title">Legal 500, Chambers y Leaders League</p><h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers y Leaders League)</h2>
 <style>
 .lx{font-family:var(--font-sans);color:var(--text-primary);font-size:14px;line-height:1.5;padding:1rem 0}
 .lx-h{font-size:16px;font-weight:500;margin:1.7rem 0 .5rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -328,7 +328,7 @@ function initDashboard(F, P, CE, Y, S) {
   }
   var tagTitle = document.getElementById('lx-tag-title');
   if (tagTitle) {
-    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1] + ' · fuente: Google Sheets (tiempo real)';
+    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1];
   }
 
   function seg(id,opts,cur,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(o.v===cur)b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}
