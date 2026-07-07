@@ -374,5 +374,6 @@ STANDALONE = ('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
   '<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-mode","dark");</script>'
   '</body></html>')
 
-open('dashboard.html', 'w', encoding='utf-8').write(STANDALONE)
-print('Dashboard HTML y widget generados dinámicamente con éxito conectando con Consolidado.')
+open('index.html', 'w', encoding='utf-8').write(STANDALONE)
+print('Dashboard HTML (index.html) y widget generados dinámicamente con éxito conectando con Consolidado.')
+
