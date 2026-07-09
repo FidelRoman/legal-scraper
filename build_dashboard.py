@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Genera el dashboard dinámico (dashboard.html autónomo + widget_core.html).
 Carga dinámicamente el Consolidado de Google Sheets en el navegador al cargarse,
-soportando los 3 rankings (Legal 500, Chambers y Leaders League).
+soportando los 5 rankings (Legal 500, Chambers, Leaders League, ITR World Tax
+y Latin Lawyer 250). Los segmentos se normalizan con la hoja "Segments" del
+mismo spreadsheet (fallback: PRACTICE_MAP de consolidate.py, luego el original).
 """
 import json
 import sys
@@ -16,7 +18,7 @@ except ImportError:
 
 PRACTICE_MAP_JSON = json.dumps(PRACTICE_MAP, ensure_ascii=False, indent=2)
 
-CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers y Leaders League)</h2>
+CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250)</h2>
 <style>
 .lx{font-family:var(--font-sans);color:var(--text-primary);font-size:14px;line-height:1.5;padding:1rem 0}
 .lx-h{font-size:16px;font-weight:500;margin:1.7rem 0 .5rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -74,6 +76,7 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
   <div class="lx-k" id="kp"></div>
   <div class="lx-h"><i class="ti ti-filter" aria-hidden="true"></i>Filtros</div>
   <div class="lx-c">
+    <div class="lx-f" id="sc-wrap" style="display:none"><span>País</span><div class="lx-s" id="sc"></div></div>
     <div class="lx-f"><span>Año</span><div class="lx-s" id="sy"></div></div>
     <div class="lx-f"><span>Fuente</span><div class="lx-s" id="ss"></div></div>
   </div>
@@ -107,6 +110,8 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
     <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#2a78d6"></span>Legal 500</span>
     <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#1baf7a"></span>Chambers</span>
     <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#e2a100"></span>Leaders League</span>
+    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#d0563c"></span>ITR World Tax</span>
+    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#8a5cd6"></span>Latin Lawyer 250</span>
     <span style="color:var(--text-muted)">sólido = total · punteado = Tier/Band/Mención 1</span>
   </div>
   <div style="position:relative;width:100%;height:250px"><canvas id="cE" role="img" aria-label="Lineas de evolucion de la firma por año"></canvas></div>
@@ -134,7 +139,13 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
 <script>
 (function(){
 var CSV_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Consolidado";
+var SEG_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Segments";
+var NORM_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Normalizar";
 var PM = __PRACTICE_MAP__;
+var S = ['Legal 500', 'Chambers', 'Leaders League', 'ITR World Tax', 'Latin Lawyer 250'];
+var SC = ['#2a78d6', '#1baf7a', '#e2a100', '#d0563c', '#8a5cd6'];
+var SEGMAP = {};
+var FIRMMAP = {};
 
 function parseCSV(text) {
   var lines = [];
@@ -166,15 +177,35 @@ function canonPractice(seg) {
   if (key.indexOf("most in demand arbitrators") !== -1) {
     return "Dispute Resolution: Arbitrators (individuals)";
   }
-  return PM[key] || seg.trim();
+  return SEGMAP[key] || PM[key] || seg.trim();
 }
 
-fetch(CSV_URL)
-  .then(function(res) { return res.text(); })
-  .then(function(text) {
-    var csvRows = parseCSV(text);
-    var S = ['Legal 500', 'Chambers', 'Leaders League'];
-    
+function canonFirm(title) {
+  if (!title) return "";
+  var key = title.replace(/\s+/g, ' ').trim().toLowerCase();
+  return FIRMMAP[key] || title.trim();
+}
+
+Promise.all([
+  fetch(CSV_URL).then(function(res) { return res.text(); }),
+  fetch(SEG_URL).then(function(res) { return res.text(); }).catch(function() { return ''; }),
+  fetch(NORM_URL).then(function(res) { return res.text(); }).catch(function() { return ''; })
+])
+  .then(function(texts) {
+    // Hoja "Segments": mapa Segment -> Segment Normalized (si falla, quedan PM/original)
+    parseCSV(texts[1]).slice(1).forEach(function(r) {
+      if (r.length >= 2 && r[0] && r[1]) {
+        SEGMAP[r[0].replace(/\s+/g, ' ').trim().toLowerCase()] = r[1].trim();
+      }
+    });
+    // Hoja "Normalizar": mapa Title -> Firm normalized (si falla, queda el original)
+    parseCSV(texts[2]).slice(1).forEach(function(r) {
+      if (r.length >= 2 && r[0] && r[1]) {
+        FIRMMAP[r[0].replace(/\s+/g, ' ').trim().toLowerCase()] = r[1].trim();
+      }
+    });
+    var csvRows = parseCSV(texts[0]);
+
     // Encontrar índices de cabeceras
     var headers = csvRows[0].map(function(h) { return h.trim(); });
     var yIdx = headers.indexOf('Año');
@@ -182,7 +213,9 @@ fetch(CSV_URL)
     var sIdx = headers.indexOf('Segment');
     var titleIdx = headers.indexOf('Title');
     var rIdx = headers.indexOf('Ranking');
-    
+    var cIdx = headers.indexOf('Pais');
+    if (cIdx === -1) cIdx = headers.indexOf('País');
+
     // Fallback por si acaso
     if (yIdx === -1) yIdx = 0;
     if (tIdx === -1) tIdx = 1;
@@ -201,63 +234,93 @@ fetch(CSV_URL)
     if (Y.length === 0) Y = [2024, 2025, 2026];
     
     var rawCells = [];
-    var firmsSet = new Set();
-    var practsSet = new Set();
-    
+    var countriesSet = new Set();
+
     for (var i = 1; i < csvRows.length; i++) {
       var row = csvRows[i];
       if (row.length <= Math.max(yIdx, tIdx, sIdx, titleIdx, rIdx)) continue;
-      
+
       var year = parseInt(row[yIdx]);
       var tierVal = parseInt(row[tIdx]) || 0;
       var segment = row[sIdx];
       var title = row[titleIdx];
       var ranking = row[rIdx];
-      
+
       if (!year || !title) continue;
-      
+
       var rankingClean = ranking.trim();
       if (rankingClean === 'Leaders League' || rankingClean === 'LeadersLeague') {
         rankingClean = 'Leaders League';
       }
-      
-      var firm = title.trim();
+      if (/^itr/i.test(rankingClean)) rankingClean = 'ITR World Tax';
+      if (/^latin\s*lawyer/i.test(rankingClean)) rankingClean = 'Latin Lawyer 250';
+
+      var firm = canonFirm(title);
       var practice = canonPractice(segment);
       var sourceIdx = S.indexOf(rankingClean);
       if (sourceIdx === -1) continue;
-      
-      firmsSet.add(firm);
-      practsSet.add(practice);
-      rawCells.push({firm: firm, practice: practice, source: sourceIdx, year: year, tier: tierVal});
+
+      var country = (cIdx !== -1 && row.length > cIdx) ? (row[cIdx] || '').trim() : '';
+      if (country) countriesSet.add(country);
+      rawCells.push({firm: firm, practice: practice, source: sourceIdx, year: year, tier: tierVal, country: country});
     }
-    
-    var F = Array.from(firmsSet).sort();
-    var P = Array.from(practsSet).sort();
-    
-    var fi = {}; F.forEach(function(f, idx){ fi[f] = idx; });
-    var pi = {}; P.forEach(function(p, idx){ pi[p] = idx; });
-    
-    var cellMap = {};
-    rawCells.forEach(function(c){
-      var k = fi[c.firm] + "_" + pi[c.practice] + "_" + c.source;
-      if (!cellMap[k]) cellMap[k] = Y.map(function(){ return 0; });
-      var yrIdx = Y.indexOf(c.year);
-      if (yrIdx !== -1) {
-        cellMap[k][yrIdx] = c.tier;
-      }
-    });
-    
-    var CE = [];
-    Object.keys(cellMap).forEach(function(k){
-      var parts = k.split("_");
-      CE.push([parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2])].concat(cellMap[k]));
-    });
-    
+
+    // Arma F/P/CE para el país elegido y (re)monta el dashboard
+    function buildAndInit(country) {
+      var cells = country === 'all' ? rawCells : rawCells.filter(function(c){ return c.country === country; });
+      var firmsSet = new Set();
+      var practsSet = new Set();
+      cells.forEach(function(c){ firmsSet.add(c.firm); practsSet.add(c.practice); });
+
+      var F = Array.from(firmsSet).sort();
+      var P = Array.from(practsSet).sort();
+
+      var fi = {}; F.forEach(function(f, idx){ fi[f] = idx; });
+      var pi = {}; P.forEach(function(p, idx){ pi[p] = idx; });
+
+      var cellMap = {};
+      cells.forEach(function(c){
+        var k = fi[c.firm] + "_" + pi[c.practice] + "_" + c.source;
+        if (!cellMap[k]) cellMap[k] = Y.map(function(){ return 0; });
+        var yrIdx = Y.indexOf(c.year);
+        if (yrIdx !== -1) {
+          cellMap[k][yrIdx] = c.tier;
+        }
+      });
+
+      var CE = [];
+      Object.keys(cellMap).forEach(function(k){
+        var parts = k.split("_");
+        CE.push([parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2])].concat(cellMap[k]));
+      });
+
+      initDashboard(F, P, CE, Y, S);
+    }
+
+    // Filtro de país: se construye con los valores presentes en la columna Pais al cargar,
+    // así que países nuevos en el sheet aparecen solos, sin regenerar el dashboard.
+    var COUNTRIES = Array.from(countriesSet).sort();
+    if (COUNTRIES.length) {
+      document.getElementById('sc-wrap').style.display = '';
+      var scEl = document.getElementById('sc');
+      var renderCountry = function(cur) {
+        scEl.innerHTML = '';
+        [{l:'Todos', v:'all'}].concat(COUNTRIES.map(function(c){ return {l:c, v:c}; })).forEach(function(o){
+          var b = document.createElement('button');
+          b.textContent = o.l;
+          if (o.v === cur) b.className = 'on';
+          b.onclick = function(){ renderCountry(o.v); buildAndInit(o.v); };
+          scEl.appendChild(b);
+        });
+      };
+      renderCountry('all');
+    }
+
     // Ocultar spinner y mostrar panel
     document.getElementById('lx-loading').style.display = 'none';
     document.getElementById('lx-content').style.display = 'block';
-    
-    initDashboard(F, P, CE, Y, S);
+
+    buildAndInit('all');
   })
   .catch(function(err) {
     document.getElementById('lx-loading').innerHTML = 
@@ -285,14 +348,15 @@ function initDashboard(F, P, CE, Y, S) {
     }).join('');
   }
 
-  // Actualizar descripciones de accesibilidad y títulos dinámicamente con los años disponibles
+  // Actualizar descripciones de accesibilidad y títulos dinámicamente con fuentes y años disponibles
+  var srcList = S.slice(0, -1).join(', ') + ' y ' + S[S.length-1];
   var srTitle = document.getElementById('sr-title');
   if (srTitle) {
-    srTitle.textContent = 'Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers y Leaders League, ' + Y[0] + ' a ' + Y[Y.length-1] + '): filtra por año, fuente, practice area y firma, y revisa la evolucion de cada marca por practica.';
+    srTitle.textContent = 'Dashboard interactivo de rankings de estudios de abogados en Peru (' + srcList + ', ' + Y[0] + ' a ' + Y[Y.length-1] + '): filtra por año, fuente, practice area y firma, y revisa la evolucion de cada marca por practica.';
   }
   var tagTitle = document.getElementById('lx-tag-title');
   if (tagTitle) {
-    tagTitle.textContent = 'Legal 500, Chambers y Leaders League · ' + Y[0] + '–' + Y[Y.length-1];
+    tagTitle.textContent = srcList + ' · ' + Y[0] + '–' + Y[Y.length-1];
   }
 
   function seg(id,opts,cur,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(o.v===cur)b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}
@@ -320,40 +384,35 @@ function initDashboard(F, P, CE, Y, S) {
     return o;
   }
   
-  var chE=null;
   function evo(){var f=st.f;
-    var ds=[
-      {label:'Legal 500',data:series(f,0,0),borderColor:'#2a78d6',backgroundColor:'#2a78d6',tension:.25,borderWidth:2,pointRadius:3},
-      {label:'Chambers',data:series(f,1,0),borderColor:'#1baf7a',backgroundColor:'#1baf7a',tension:.25,borderWidth:2,pointRadius:3},
-      {label:'Leaders League',data:series(f,2,0),borderColor:'#e2a100',backgroundColor:'#e2a100',tension:.25,borderWidth:2,pointRadius:3},
-      {label:'Legal 500 · Tier 1',data:series(f,0,1),borderColor:'#2a78d6',borderDash:[4,3],borderWidth:1.5,pointRadius:2,backgroundColor:'#2a78d6'},
-      {label:'Chambers · Band 1',data:series(f,1,1),borderColor:'#1baf7a',borderDash:[4,3],borderWidth:1.5,pointRadius:2,backgroundColor:'#1baf7a'},
-      {label:'Leaders League · Tier 1',data:series(f,2,1),borderColor:'#e2a100',borderDash:[4,3],borderWidth:1.5,pointRadius:2,backgroundColor:'#e2a100'}
-    ];
+    var chE=Chart.getChart(document.getElementById('cE'));
+    var ds=S.map(function(name,s){
+      return {label:name,data:series(f,s,0),borderColor:SC[s],backgroundColor:SC[s],tension:.25,borderWidth:2,pointRadius:3};
+    }).concat(S.map(function(name,s){
+      return {label:name+' · '+(s===1?'Band 1':'Tier 1'),data:series(f,s,1),borderColor:SC[s],borderDash:[4,3],borderWidth:1.5,pointRadius:2,backgroundColor:SC[s]};
+    }));
     var currIdx = Y.length - 1;
     var t=0, t1=0;
-    [0, 1, 2].forEach(function(sIdx){
+    S.forEach(function(_, sIdx){
       t += ds[sIdx].data[currIdx] || 0;
-      t1 += ds[sIdx + 3].data[currIdx] || 0;
+      t1 += ds[sIdx + S.length].data[currIdx] || 0;
     });
     document.getElementById('evs').innerHTML='En '+Y[currIdx]+', <b style="font-weight:500;color:var(--text-primary)">'+F[f]+'</b> suma '+t+' ranking'+(t===1?'':'s')+' ('+t1+' en Tier/Band/Mención 1)';
     if(chE)chE.destroy();
-    chE=new Chart(document.getElementById('cE'),{type:'line',data:{labels:Y,datasets:ds},
+    new Chart(document.getElementById('cE'),{type:'line',data:{labels:Y,datasets:ds},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
         plugins:{legend:{display:false}},
         scales:{x:{grid:{display:false},ticks:{color:ink},border:{display:false}},y:{grid:{color:grid},ticks:{precision:0},border:{display:false},beginAtZero:true}}
       }});}
 
   function heat(){var f=st.f;var byp={};
-    CE.forEach(function(c){if(c[0]===f){var k=c[1];if(!byp[k])byp[k]=[Y.map(function(){return 0;}),Y.map(function(){return 0;}),Y.map(function(){return 0;})];byp[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
+    CE.forEach(function(c){if(c[0]===f){var k=c[1];if(!byp[k])byp[k]=S.map(function(){return Y.map(function(){return 0;});});byp[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
     var ks=Object.keys(byp).map(Number).sort(function(a,b){return P[a].localeCompare(P[b]);});
     if(!ks.length){document.getElementById('heat').innerHTML='<div class="lx-note">Sin rankings para esta firma.</div>';return;}
-    var head='<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:130px">Practice area</th><th colspan="'+Y.length+'" style="color:#2a78d6">Legal 500</th><th colspan="'+Y.length+'" class="lx-sep" style="color:#1baf7a">Chambers</th><th colspan="'+Y.length+'" class="lx-sep" style="color:#e2a100">Leaders League</th></tr><tr><th></th>'+yh(0)+yh(1)+yh(2)+'</tr></thead><tbody>';
-    var body=ks.map(function(k){var l5=byp[k][0],ch=byp[k][1],ll=byp[k][2];
-      var c5=l5.map(function(t){return '<td>'+tbadge(t)+'</td>';}).join('');
-      var cc=ch.map(function(t,i){return '<td'+(i===0?' class="lx-sep"':'')+'>'+tbadge(t)+'</td>';}).join('');
-      var cl=ll.map(function(t,i){return '<td'+(i===0?' class="lx-sep"':'')+'>'+tbadge(t)+'</td>';}).join('');
-      return '<tr><td class="pa" title="'+P[k]+'">'+P[k]+'</td>'+c5+cc+cl+'</tr>';
+    var head='<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:130px">Practice area</th>'+S.map(function(name,s){return '<th colspan="'+Y.length+'"'+(s>0?' class="lx-sep"':'')+' style="color:'+SC[s]+'">'+name+'</th>';}).join('')+'</tr><tr><th></th>'+S.map(function(_,s){return yh(s>0);}).join('')+'</tr></thead><tbody>';
+    var body=ks.map(function(k){
+      var cells=S.map(function(_,s){var arr=byp[k][s];return arr.map(function(t,i){return '<td'+(i===0&&s>0?' class="lx-sep"':'')+'>'+tbadge(t)+'</td>';}).join('');}).join('');
+      return '<tr><td class="pa" title="'+P[k]+'">'+P[k]+'</td>'+cells+'</tr>';
     }).join('');
     document.getElementById('heat').innerHTML=head+body+'</tbody></table>';
     document.getElementById('hms').innerHTML='Tier/Band de <b style="font-weight:500;color:var(--text-primary)">'+F[f]+'</b> por año y practica. Mas oscuro = mejor posicion · = no rankeada.';}
@@ -368,14 +427,15 @@ function initDashboard(F, P, CE, Y, S) {
     } else {
       if (dd) dd.style.display = 'block';
     }
-    var p=st.p,srcs=st.s==='all'?[0,1,2]:[st.s],byf={};
-    CE.forEach(function(c){if(c[1]===p&&srcOk(c)){var k=c[0];if(!byf[k])byf[k]={0:Y.map(function(){return 0;}),1:Y.map(function(){return 0;}),2:Y.map(function(){return 0;})};byf[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
-    
+    var p=st.p,srcs=st.s==='all'?S.map(function(_,i){return i;}):[st.s],byf={};
+    function emptyRow(){return S.map(function(){return Y.map(function(){return 0;});});}
+    CE.forEach(function(c){if(c[1]===p&&srcOk(c)){var k=c[0];if(!byf[k])byf[k]=emptyRow();byf[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
+
     // Inyectar las firmas seleccionadas a la comparación, incluso si no tienen rankings en esta práctica
     if (typeof selectedFirms !== 'undefined' && selectedFirms.size > 0) {
       selectedFirms.forEach(function(k){
         if (!byf[k]) {
-          byf[k] = {0:Y.map(function(){return 0;}),1:Y.map(function(){return 0;}),2:Y.map(function(){return 0;})};
+          byf[k] = emptyRow();
         }
       });
     }
@@ -392,7 +452,7 @@ function initDashboard(F, P, CE, Y, S) {
     function bestAt(k){var vals=srcs.map(function(s){return (byf[k][s]||Y.map(function(){return 0;}))[currIdx];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
     ks.sort(function(a,b){var d=bestAt(a)-bestAt(b);return d||F[a].localeCompare(F[b]);});
     var CAP=40,shown=ks.slice(0,CAP);
-    var top='<th class="pa" style="text-align:left;width:150px">Firma</th>'+srcs.map(function(s,i){return '<th colspan="'+Y.length+'" '+(i>0?'class="lx-sep" ':'')+'style="color:'+(s===0?'#2a78d6':(s===1?'#1baf7a':'#e2a100'))+'">'+S[s]+'</th>';}).join('');
+    var top='<th class="pa" style="text-align:left;width:150px">Firma</th>'+srcs.map(function(s,i){return '<th colspan="'+Y.length+'" '+(i>0?'class="lx-sep" ':'')+'style="color:'+SC[s]+'">'+S[s]+'</th>';}).join('');
     var sub='<th></th>'+srcs.map(function(s,i){return yh(i>0);}).join('');
     var head='<table class="lx-t"><thead><tr>'+top+'</tr><tr>'+sub+'</tr></thead><tbody>';
     var body=shown.map(function(k){
@@ -424,7 +484,7 @@ function initDashboard(F, P, CE, Y, S) {
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
     seg('sy', yrOpts, st.y, function(v){ st.y = v; render(); });
-    seg('ss', [{l:'Todas',v:'all'},{l:'Legal 500',v:0},{l:'Chambers',v:1},{l:'Leaders League',v:2}],st.s,function(v){st.s=v;render();});}
+    seg('ss', [{l:'Todas',v:'all'}].concat(S.map(function(name,i){return {l:name,v:i};})),st.s,function(v){st.s=v;render();});}
   function renderFirm(){evo();heat();}
 
   var sp=document.getElementById('sp');sp.innerHTML='<option value="all">Todas</option>'+P.map(function(p,i){return '<option value="'+i+'">'+p+'</option>';}).join('');
@@ -522,12 +582,15 @@ function initDashboard(F, P, CE, Y, S) {
       matp();
     };
   }
-  document.addEventListener('click', function(e) {
-    var dd = document.getElementById('lx-dd-firms');
-    if (dd && !dd.contains(e.target)) {
-      dd.classList.remove('open');
-    }
-  });
+  if (!window.__lxDocClick) {
+    window.__lxDocClick = true;
+    document.addEventListener('click', function(e) {
+      var dd = document.getElementById('lx-dd-firms');
+      if (dd && !dd.contains(e.target)) {
+        dd.classList.remove('open');
+      }
+    });
+  }
   
   rebuildFirmsList();
   render();renderFirm();
@@ -555,11 +618,11 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
 
 STANDALONE = ('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
   '<meta name="viewport" content="width=device-width,initial-scale=1">'
-  '<title>Rankings legales Peru — Legal 500, Chambers &amp; Leaders League</title>'
+  '<title>Rankings legales Peru — Legal 500, Chambers, Leaders League, ITR World Tax &amp; Latin Lawyer 250</title>'
   '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.5.0/tabler-icons.min.css">'
   '<style>' + VARS + '</style></head><body><div class="page">'
   '<h1>Rankings legales · Peru</h1>'
-  '<p class="tag" id="lx-tag-title">Legal 500, Chambers y Leaders League</p>'
+  '<p class="tag" id="lx-tag-title">Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250</p>'
   + CORE_RENDERED + '</div>'
   '<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-mode","dark");</script>'
   '</body></html>')
