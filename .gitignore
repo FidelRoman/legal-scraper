@@ -9,4 +9,4 @@ __pycache__/
 env/
 
 # Archivos de datos locales (opcional si no quieres subirlos)
-data/
+# data/
