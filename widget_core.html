@@ -1,39 +1,87 @@
 <h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250)</h2>
 <style>
 .lx{font-family:var(--font-sans);color:var(--text-primary);font-size:14px;line-height:1.5;padding:1rem 0}
-.lx-h{font-size:16px;font-weight:500;margin:1.7rem 0 .5rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lx,#lx-loading{--lx-row-alt:#f7f6f1;--lx-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 24px -20px rgba(0,0,0,.3)}
+[data-mode=dark] .lx,[data-mode=dark] #lx-loading{--lx-row-alt:#30302c;--lx-shadow:none}
+.lx-h{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:1.7rem 0 .5rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lx-h .ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:var(--bg-accent);color:var(--text-accent);font-size:14px;flex:none}
 .lx-sub{color:var(--text-secondary);font-size:12.5px;margin:0 0 .7rem}
+.lx-card{background:var(--surface-2);border:.5px solid var(--border);border-radius:12px;padding:4px 16px 16px;margin:14px 0;box-shadow:var(--lx-shadow)}
+.lx-card>.lx-h:first-child{margin-top:.6rem}
+.lx-sticky{position:sticky;top:0;z-index:40;margin:6px 0 10px;padding:10px 14px}
 .lx-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-.lx-kc{background:var(--surface-1);border-radius:var(--radius);padding:.7rem .85rem}
-.lx-kc .l{font-size:12px;color:var(--text-secondary)}
-.lx-kc .v{font-size:23px;font-weight:500;margin-top:2px}
+.lx-kc{background:var(--surface-2);border:.5px solid var(--border);border-radius:12px;padding:.8rem 1rem;box-shadow:var(--lx-shadow)}
+.lx-kc .l{font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:5px}
+.lx-kc .l i{color:var(--text-muted);font-size:13px}
+.lx-kc .v{font-size:24px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.lx-delta{font-size:11px;font-weight:500;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:3px}
+.lx-delta.up{background:rgba(15,110,86,.12);color:var(--text-success)}
+.lx-delta.dn{background:rgba(163,45,45,.10);color:var(--text-danger)}
 .lx-c{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin:.3rem 0}
-.lx-f{display:flex;flex-direction:column;gap:5px}
+.lx-f{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}
 .lx-f>span{font-size:11.5px;color:var(--text-secondary)}
-.lx-s{display:inline-flex;border:.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden}
+.lx-f select{min-width:280px;max-width:100%;height:34px;border:.5px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-primary);padding:0 10px;font-size:13px}
+.lx-s{display:inline-flex;border:.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden;background:var(--surface-2)}
 .lx-s button{border:none;background:transparent;padding:7px 11px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;border-right:.5px solid var(--border)}
 .lx-s button:last-child{border-right:none}
+.lx-s button:hover{background:var(--surface-1)}
 .lx-s button.on{background:var(--bg-accent);color:var(--text-accent);font-weight:500}
-.lx select{min-width:150px}
+.lx-tabs{display:flex;gap:2px;margin:2px 0 10px;border-bottom:.5px solid var(--border);overflow-x:auto}
+.lx-tabs button{display:inline-flex;align-items:center;gap:6px;border:none;background:transparent;padding:8px 12px;font-size:13px;font-family:inherit;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;flex:0 0 auto}
+.lx-tabs button i{font-size:14px}
+.lx-tabs button:hover{color:var(--text-primary);background:var(--surface-1)}
+.lx-tabs button.on{color:var(--text-accent);border-bottom-color:var(--text-accent);font-weight:600}
+.lx-tabpanel{display:none}
+.lx-tabpanel.on{display:block}
 .lx-mv{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lx-mv>div{min-width:0}
 .lx-mv h4{font-size:13px;font-weight:500;margin:0 0 6px;display:flex;align-items:center;gap:5px}
 .lx-mv .r{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:.5px solid var(--border)}
 .lx-mv .r span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lx-note{font-size:12px;color:var(--text-muted);margin-top:8px}
 .lx-t{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
 .lx-t th{color:var(--text-secondary);font-weight:400;padding:5px 4px;border-bottom:.5px solid var(--border)}
-.lx-t td{padding:4px;border-bottom:.5px solid var(--border);text-align:center}
+.lx-t td{padding:5px 6px;border-bottom:.5px solid var(--border);text-align:center}
 .lx-t td.pa{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lx-b{display:inline-block;min-width:20px;padding:1px 5px;border-radius:5px;font-size:11px;font-weight:500}
+.lx-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.lx-scroll .lx-t{min-width:660px}
+.lx-scroll .pa:first-child{position:sticky;left:0;z-index:1;background:var(--surface-2);box-shadow:2px 0 0 var(--border)}
+.lx-t tbody tr:nth-child(even) td{background:var(--lx-row-alt)}
+.lx-scroll tbody tr:nth-child(even) .pa:first-child{background:var(--lx-row-alt)}
+.lx-t tbody tr:hover td{background:var(--surface-1)}
+.lx-scroll tbody tr:hover .pa:first-child{background:var(--surface-1)}
+.lx-t tbody tr.grp td{background:var(--surface-1);font-weight:600;text-align:left;border-bottom:.5px solid var(--border-strong)}
+.lx-t tbody tr.grp td .gl{display:inline-block;position:sticky;left:8px}
+.lx-b{display:inline-block;min-width:22px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:500;text-align:center;font-variant-numeric:tabular-nums}
 .lx-sep{border-left:.5px solid var(--border-strong)}
-@keyframes spin { 100% { transform: rotate(360deg); } }
-@media(max-width:520px){.lx-mv{grid-template-columns:1fr}}
+.lx-legend{display:flex;flex-wrap:wrap;gap:14px;margin:2px 0 8px;font-size:12px;color:var(--text-secondary)}
+.lx-legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+.lx-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;border:1px dashed var(--border-strong);border-radius:12px;color:var(--text-secondary);text-align:center;font-size:13px}
+.lx-empty i{font-size:26px;color:var(--text-muted)}
+.lx-sk{border-radius:10px;background:var(--surface-1);animation:lx-pulse 1.4s ease-in-out infinite}
+@keyframes lx-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.lx-q{height:32px;border:.5px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-primary);padding:0 10px;font-size:12.5px;min-width:220px;max-width:100%;outline:none;box-sizing:border-box}
+.lx-q:focus{border-color:var(--text-accent)}
+@media(max-width:640px){
+.lx-k{grid-template-columns:repeat(2,1fr)}
+.lx-kc .v{font-size:19px}
+.lx-card{padding:2px 12px 12px}
+.lx-sticky{position:static}
+.lx-c{gap:10px}
+.lx-s{max-width:100%;overflow-x:auto}
+.lx-s button{padding:6px 9px;font-size:12px;flex:0 0 auto;white-space:nowrap}
+.lx-f select{min-width:0;width:100%}
+.lx-mv{grid-template-columns:1fr}
+.lx-tabs button{padding:7px 9px;font-size:12.5px}
+.lx-q{min-width:0;width:100%}
+}
 
 /* CSS del Dropdown de Firmas */
 .lx-dd{position:relative;display:inline-block}
 .lx-dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 10px;font-size:12.5px;cursor:pointer;outline:none;user-select:none}
 .lx-dd-btn:hover{background:var(--surface-1)}
 .lx-dd-menu{display:none;position:absolute;right:0;top:100%;z-index:1000;width:250px;background:var(--surface-2);border:.5px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,0.15);padding:10px;margin-top:6px;box-sizing:border-box}
+.lx-dd.left .lx-dd-menu{left:0;right:auto}
 .lx-dd.open .lx-dd-menu{display:block}
 .lx-dd-search{width:100%;height:30px;border:.5px solid var(--border);border-radius:4px;padding:0 8px;font-size:12px;background:var(--surface-1);color:var(--text-primary);outline:none;box-sizing:border-box}
 .lx-dd-actions{display:flex;justify-content:space-between;margin-top:6px;padding:2px 4px;font-size:11px;border-bottom:.5px solid var(--border);padding-bottom:6px}
@@ -46,73 +94,96 @@
 .lx-dd-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 
-<!-- Spinner de Carga -->
-<div id="lx-loading" style="text-align:center;padding:80px 40px;color:var(--text-secondary);font-family:var(--font-sans);">
-  <i class="ti ti-loader-2" style="font-size:32px;animation:spin 1s linear infinite;display:inline-block;"></i>
-  <div style="margin-top:12px;font-size:14px;font-weight:500;">Cargando rankings consolidados desde Google Sheets...</div>
+<!-- Skeleton de Carga -->
+<div id="lx-loading" aria-busy="true" style="font-family:var(--font-sans);color:var(--text-secondary);padding:1rem 0;">
+  <div class="lx-k">
+    <div class="lx-sk" style="height:68px"></div>
+    <div class="lx-sk" style="height:68px"></div>
+    <div class="lx-sk" style="height:68px"></div>
+    <div class="lx-sk" style="height:68px"></div>
+  </div>
+  <div class="lx-sk" style="height:46px;margin-top:14px"></div>
+  <div class="lx-sk" style="height:280px;margin-top:14px"></div>
+  <div style="text-align:center;color:var(--text-muted);font-size:12.5px;margin-top:16px">Cargando rankings consolidados desde Google Sheets&hellip;</div>
 </div>
 
 <div class="lx" id="lx-content" style="display:none;">
   <div class="lx-k" id="kp"></div>
-  <div class="lx-h"><i class="ti ti-filter" aria-hidden="true"></i>Filtros</div>
-  <div class="lx-c">
-    <div class="lx-f" id="sc-wrap" style="display:none"><span>País</span><div class="lx-s" id="sc"></div></div>
-    <div class="lx-f"><span>Año</span><div class="lx-s" id="sy"></div></div>
-    <div class="lx-f"><span>Fuente</span><div class="lx-s" id="ss"></div></div>
-  </div>
-
-
-  <div class="lx-h" style="margin-top:1.3rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-    <span style="display:inline-flex; align-items:center; gap:8px"><i class="ti ti-users" aria-hidden="true"></i>Comparación de firmas por practice area</span>
-    <div class="lx-dd" id="lx-dd-firms">
-      <button class="lx-dd-btn" id="lx-dd-btn-firms">
-        <span>Comparar: Todas</span>
-        <i class="ti ti-chevron-down" style="font-size:11px; margin-left:4px"></i>
-      </button>
-      <div class="lx-dd-menu" id="lx-dd-menu-firms">
-        <input type="text" class="lx-dd-search" id="lx-dd-search-firms" placeholder="Buscar firma...">
-        <div class="lx-dd-actions">
-          <span class="lx-dd-action-btn" id="lx-dd-all-firms">Seleccionar todas</span>
-          <span class="lx-dd-action-btn" id="lx-dd-none-firms">Limpiar</span>
-        </div>
-        <div class="lx-dd-list" id="lx-dd-list-firms"></div>
-      </div>
+  <div class="lx-card lx-sticky">
+    <div class="lx-tabs" id="lx-tabs" role="tablist" aria-label="Secciones del dashboard">
+      <button data-tab="resumen" role="tab" aria-selected="true" class="on"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Resumen</button>
+      <button data-tab="comp" role="tab" aria-selected="false"><i class="ti ti-table-options" aria-hidden="true"></i>Comparación</button>
+      <button data-tab="detalle" role="tab" aria-selected="false"><i class="ti ti-table" aria-hidden="true"></i>Detalle</button>
+    </div>
+    <div class="lx-c">
+      <div class="lx-f" id="sc-wrap" style="display:none"><span>País</span><div class="lx-s" id="sc"></div></div>
+      <div class="lx-f"><span>Año</span><div class="lx-s" id="sy"></div></div>
+      <div class="lx-f"><span>Fuente</span><div class="lx-s" id="ss"></div></div>
     </div>
   </div>
-  <div class="lx-f" style="margin-bottom:.3rem"><span>Practice area</span><select id="sp" style="min-width:280px;max-width:100%"></select></div>
-  <div class="lx-sub" id="mps"></div>
-  <div id="matp"></div>
 
-  <div class="lx-h"><i class="ti ti-chart-line" aria-hidden="true"></i>Evolución de una firma</div>
-  <div class="lx-f" style="margin-bottom:.3rem"><span>Firma</span><select id="sf" style="min-width:280px;max-width:100%"></select></div>
-  <div class="lx-sub" id="evs"></div>
-  <div style="display:flex;flex-wrap:wrap;gap:16px;margin:2px 0 8px;font-size:12px;color:var(--text-secondary)">
-    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#2a78d6"></span>Legal 500</span>
-    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#1baf7a"></span>Chambers</span>
-    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#e2a100"></span>Leaders League</span>
-    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#d0563c"></span>ITR World Tax</span>
-    <span style="display:flex;align-items:center;gap:5px"><span style="width:11px;height:11px;border-radius:2px;background:#8a5cd6"></span>Latin Lawyer 250</span>
-    <span style="color:var(--text-muted)">sólido = total · punteado = Tier/Band/Mención 1</span>
+  <div class="lx-tabpanel on" id="lx-tab-resumen" role="tabpanel">
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-users" aria-hidden="true"></i></span>Comparación de firmas por practice area</span>
+    <div class="lx-dd" id="lx-dd-firms"></div>
   </div>
+  <div class="lx-f" style="margin-bottom:.3rem"><span>Practice area</span><select id="sp"></select></div>
+  <div class="lx-sub" id="mps"></div>
+  <div id="matp" class="lx-scroll"></div>
+  </div>
+
+  <div class="lx-card">
+  <div class="lx-h"><span class="ic"><i class="ti ti-chart-line" aria-hidden="true"></i></span>Evolución de una firma</div>
+  <div class="lx-f" style="margin-bottom:.3rem"><span>Firma</span><select id="sf"></select></div>
+  <div class="lx-sub" id="evs"></div>
+  <div class="lx-legend" id="lx-legend"></div>
   <div style="position:relative;width:100%;height:250px"><canvas id="cE" role="img" aria-label="Lineas de evolucion de la firma por año"></canvas></div>
+  </div>
 
-  <div class="lx-h" style="margin-top:1.3rem"><i class="ti ti-layout-grid" aria-hidden="true"></i>Evolucion por practice area</div>
+  <div class="lx-card">
+  <div class="lx-h"><span class="ic"><i class="ti ti-layout-grid" aria-hidden="true"></i></span>Evolucion por practice area</div>
   <div class="lx-sub" id="hms">Tier/Band por año en cada practica. Mas oscuro = mejor posicion. · = no rankeada.</div>
-  <div id="heat"></div>
+  <div id="heat" class="lx-scroll"></div>
+  </div>
 
-  <div class="lx-h"><i class="ti ti-arrows-up-down" aria-hidden="true"></i><span id="mov-title">Movimientos</span></div>
-  <div class="lx-sub">Cambio en numero de rankings por firma (respeta fuente y practice area). Sube = mas practicas rankeadas.</div>
+  <div class="lx-card">
+  <div class="lx-h"><span class="ic"><i class="ti ti-arrows-up-down" aria-hidden="true"></i></span><span id="mov-title">Movimientos</span></div>
+  <div class="lx-sub">Cambio en numero de rankings por firma (respeta fuente). Sube = mas practicas rankeadas.</div>
   <div class="lx-mv">
     <div><h4 style="color:var(--text-success)"><i class="ti ti-trending-up" aria-hidden="true"></i>Suben</h4><div id="mu"></div></div>
     <div><h4 style="color:var(--text-danger)"><i class="ti ti-trending-down" aria-hidden="true"></i>Bajan</h4><div id="md"></div></div>
   </div>
+  </div>
+  </div>
 
-  <div class="lx-h"><i class="ti ti-table" aria-hidden="true"></i>Detalle</div>
+  <div class="lx-tabpanel" id="lx-tab-comp" role="tabpanel">
+  <div class="lx-card">
+  <div class="lx-h"><span class="ic"><i class="ti ti-table-options" aria-hidden="true"></i></span>Comparación por practice area</div>
+  <div class="lx-c" style="margin:0 0 6px">
+    <div class="lx-f"><span>Practice areas</span><div class="lx-dd left" id="lx-dd-pracs"></div></div>
+    <div class="lx-f"><span>Firmas</span><div class="lx-dd left" id="lx-dd-firms-c"></div></div>
+  </div>
+  <div class="lx-sub" id="cps"></div>
+  <div id="matc" class="lx-scroll"></div>
+  </div>
+  </div>
+
+  <div class="lx-tabpanel" id="lx-tab-detalle" role="tabpanel">
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-table" aria-hidden="true"></i></span>Detalle</span>
+    <button class="lx-dd-btn" id="lx-csv" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
   <div class="lx-sub" id="dts"></div>
+  <div class="lx-scroll">
   <table class="lx-t" style="font-size:12.5px"><thead><tr>
     <th style="width:44px">Año</th><th style="width:100px">Fuente</th><th class="pa" style="text-align:left">Firma</th><th class="pa" style="text-align:left">Practice area</th><th style="width:40px">Tier</th>
   </tr></thead><tbody id="dtb"></tbody></table>
+  </div>
   <div class="lx-note" id="dtn"></div>
+  </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -170,6 +241,10 @@ var S = ['Legal 500', 'Chambers', 'Leaders League', 'ITR World Tax', 'Latin Lawy
 var SC = ['#2a78d6', '#1baf7a', '#e2a100', '#d0563c', '#8a5cd6'];
 var SEGMAP = {};
 var FIRMMAP = {};
+var lastPractice = null; // nombre de la practice elegida por el usuario; null = auto-seleccionar
+var lastTab = 'resumen'; // pestaña activa; sobrevive re-inits por cambio de pais
+var lastCountry = 'todos'; // etiqueta del filtro de pais activo (para el nombre del CSV)
+var selCountries = []; // paises seleccionados; vacio = todos
 
 function parseCSV(text) {
   var lines = [];
@@ -290,8 +365,9 @@ Promise.all([
     }
 
     // Arma F/P/CE para el país elegido y (re)monta el dashboard
-    function buildAndInit(country) {
-      var cells = country === 'all' ? rawCells : rawCells.filter(function(c){ return c.country === country; });
+    function buildAndInit(countries) {
+      lastCountry = countries.length === 0 ? 'todos' : (countries.length === 1 ? countries[0] : 'varios');
+      var cells = countries.length === 0 ? rawCells : rawCells.filter(function(c){ return countries.indexOf(c.country) !== -1; });
       var firmsSet = new Set();
       var practsSet = new Set();
       cells.forEach(function(c){ firmsSet.add(c.firm); practsSet.add(c.practice); });
@@ -327,24 +403,33 @@ Promise.all([
     if (COUNTRIES.length) {
       document.getElementById('sc-wrap').style.display = '';
       var scEl = document.getElementById('sc');
-      var renderCountry = function(cur) {
+      var renderCountry = function() {
         scEl.innerHTML = '';
         [{l:'Todos', v:'all'}].concat(COUNTRIES.map(function(c){ return {l:c, v:c}; })).forEach(function(o){
           var b = document.createElement('button');
           b.textContent = o.l;
-          if (o.v === cur) b.className = 'on';
-          b.onclick = function(){ renderCountry(o.v); buildAndInit(o.v); };
+          var on = o.v === 'all' ? selCountries.length === 0 : selCountries.indexOf(o.v) !== -1;
+          if (on) b.className = 'on';
+          b.onclick = function(){
+            if (o.v === 'all') selCountries = [];
+            else {
+              var ix = selCountries.indexOf(o.v);
+              if (ix === -1) selCountries.push(o.v); else selCountries.splice(ix, 1);
+              if (selCountries.length === COUNTRIES.length) selCountries = [];
+            }
+            renderCountry(); buildAndInit(selCountries);
+          };
           scEl.appendChild(b);
         });
       };
-      renderCountry('all');
+      renderCountry();
     }
 
     // Ocultar spinner y mostrar panel
     document.getElementById('lx-loading').style.display = 'none';
     document.getElementById('lx-content').style.display = 'block';
 
-    buildAndInit('all');
+    buildAndInit(selCountries);
   })
   .catch(function(err) {
     document.getElementById('lx-loading').innerHTML = 
@@ -355,10 +440,11 @@ Promise.all([
 
 function initDashboard(F, P, CE, Y, S) {
   var TC={1:['#0C447C','#fff'],2:['#185FA5','#fff'],3:['#378ADD','#fff'],4:['#85B7EB','#042C53'],5:['#B5D4F4','#042C53'],6:['#CFCDBF','#2C2C2A'],7:['#B4B2A9','#2C2C2A']};
-  var st={y: Y.length - 1, s:'all', p:'all', f:0};
+  var st={ys:new Set([Y.length-1]), ss:new Set(), p:'all', f:0};
   var cs=getComputedStyle(document.documentElement);function tk(n,d){var v=cs.getPropertyValue(n).trim();return v||d;}
-  var dk=matchMedia('(prefers-color-scheme: dark)').matches;
-  var ink=tk('--text-primary',dk?'#fff':'#111'),grid=dk?'#2c2c2a':'#e1e0d9';
+  var dm=document.documentElement.getAttribute('data-mode');
+  var dk=dm?dm==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  var ink=tk('--text-primary',dk?'#fff':'#111'),grid=tk('--border',dk?'#2c2c2a':'#e1e0d9');
   Chart.defaults.font.family=tk('--font-sans','sans-serif');Chart.defaults.color=tk('--text-secondary','#888');
   function f2(n){return n.toLocaleString('es-PE');}
   function tier(c,y){return c[3+y];}
@@ -383,15 +469,28 @@ function initDashboard(F, P, CE, Y, S) {
     tagTitle.textContent = srcList + ' · ' + Y[0] + '–' + Y[Y.length-1];
   }
 
-  function seg(id,opts,cur,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(o.v===cur)b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}
-  function srcOk(c){return st.s==='all'||c[2]===st.s;}
-  function pOk(c){return st.p==='all'||c[1]===st.p;}
-  function yrs(){return st.y==='all'? Y.map(function(_, idx){ return idx; }) :[st.y];}
+  // Leyenda del grafico generada desde S/SC para no desincronizarse al cambiar fuentes
+  var lg = document.getElementById('lx-legend');
+  if (lg) {
+    lg.innerHTML = S.map(function(n,i){return '<span><span class="sw" style="background:'+SC[i]+'"></span>'+n+'</span>';}).join('')
+      + '<span style="color:var(--text-muted)">sólido = total · punteado = Tier/Band/Mención 1</span>';
+  }
 
-  function kpis(){var t=0,t1=0,uf={};CE.forEach(function(c){if(srcOk(c)&&pOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v){t++;if(v===1)t1++;uf[c[0]]=1;}});});
+  function seg(id,opts,isOn,cb){var e=document.getElementById(id);e.innerHTML='';opts.forEach(function(o){var b=document.createElement('button');b.textContent=o.l;if(isOn(o.v))b.className='on';b.onclick=function(){cb(o.v);};e.appendChild(b);});}
+  function srcOk(c){return st.ss.size===0||st.ss.has(c[2]);}
+  function yrs(){return st.ys.size?Array.from(st.ys).sort(function(a,b){return a-b;}):Y.map(function(_, idx){ return idx; });}
+  function srcsSel(){return st.ss.size?Array.from(st.ss).sort(function(a,b){return a-b;}):S.map(function(_,i){return i;});}
+  function srcLabel(){return st.ss.size===0?'':(st.ss.size===1?' · '+S[Array.from(st.ss)[0]]:' · '+st.ss.size+' fuentes');}
+  function yrLabel(){if(st.ys.size===0)return Y[0]+'–'+Y[Y.length-1];return Array.from(st.ys).sort(function(a,b){return a-b;}).map(function(y){return Y[y];}).join('/');}
+
+  function countAt(yy){var t=0,t1=0,uf={};CE.forEach(function(c){if(srcOk(c)){var v=tier(c,yy);if(v){t++;if(v===1)t1++;uf[c[0]]=1;}}});return {t:t,t1:t1,u:Object.keys(uf).length};}
+  function kpis(){var t=0,t1=0,uf={};CE.forEach(function(c){if(srcOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v){t++;if(v===1)t1++;uf[c[0]]=1;}});});
     var pct=t?Math.round(t1/t*100):0;
-    var k=[['Total rankings',f2(t)],['Marcas unicas',f2(Object.keys(uf).length)],['Rankings Tier 1',f2(t1)],['Comparten Tier 1',''+pct+'%']];
-    document.getElementById('kp').innerHTML=k.map(function(x){return '<div class="lx-kc"><div class="l">'+x[0]+'</div><div class="v">'+x[1]+'</div></div>';}).join('');}
+    function chip(d){return d?'<span class="lx-delta '+(d>0?'up':'dn')+'" title="vs. año anterior">'+(d>0?'+':'')+f2(d)+'</span>':'';}
+    var dT='',dT1='';
+    if(st.ys.size===1){var yv=Array.from(st.ys)[0];if(yv>0){var pv=countAt(yv-1);if(pv.t){dT=chip(t-pv.t);dT1=chip(t1-pv.t1);}}}
+    var k=[['Total rankings',f2(t),'ti-list-check',dT],['Marcas unicas',f2(Object.keys(uf).length),'ti-building-bank',''],['Rankings Tier 1',f2(t1),'ti-trophy',dT1],['Comparten Tier 1',''+pct+'%','ti-percentage','']];
+    document.getElementById('kp').innerHTML=k.map(function(x){return '<div class="lx-kc"><div class="l"><i class="ti '+x[2]+'" aria-hidden="true"></i>'+x[0]+'</div><div class="v">'+x[1]+x[3]+'</div></div>';}).join('');}
 
 
 
@@ -411,9 +510,9 @@ function initDashboard(F, P, CE, Y, S) {
   function evo(){var f=st.f;
     var chE=Chart.getChart(document.getElementById('cE'));
     var ds=S.map(function(name,s){
-      return {label:name,data:series(f,s,0),borderColor:SC[s],backgroundColor:SC[s],tension:.25,borderWidth:2,pointRadius:3};
+      return {label:name,data:series(f,s,0),borderColor:SC[s],backgroundColor:SC[s],tension:.25,borderWidth:2,pointRadius:3,pointHoverRadius:5};
     }).concat(S.map(function(name,s){
-      return {label:name+' · '+(s===1?'Band 1':'Tier 1'),data:series(f,s,1),borderColor:SC[s],borderDash:[4,3],borderWidth:1.5,pointRadius:2,backgroundColor:SC[s]};
+      return {label:name+' · '+(s===1?'Band 1':'Tier 1'),data:series(f,s,1),borderColor:SC[s],borderDash:[4,3],borderWidth:1.5,pointRadius:2,pointHoverRadius:4,backgroundColor:SC[s]};
     }));
     var currIdx = Y.length - 1;
     var t=0, t1=0;
@@ -425,7 +524,7 @@ function initDashboard(F, P, CE, Y, S) {
     if(chE)chE.destroy();
     new Chart(document.getElementById('cE'),{type:'line',data:{labels:Y,datasets:ds},
       options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-        plugins:{legend:{display:false}},
+        plugins:{legend:{display:false},tooltip:{backgroundColor:tk('--surface-2','#fff'),titleColor:ink,bodyColor:tk('--text-secondary','#666'),borderColor:grid,borderWidth:1,padding:10,cornerRadius:8,usePointStyle:true,boxWidth:8,boxHeight:8}},
         scales:{x:{grid:{display:false},ticks:{color:ink},border:{display:false}},y:{grid:{color:grid},ticks:{precision:0},border:{display:false},beginAtZero:true}}
       }});}
 
@@ -442,16 +541,8 @@ function initDashboard(F, P, CE, Y, S) {
     document.getElementById('hms').innerHTML='Tier/Band de <b style="font-weight:500;color:var(--text-primary)">'+F[f]+'</b> por año y practica. Mas oscuro = mejor posicion · = no rankeada.';}
 
   function matp(){var host=document.getElementById('matp');
-    var dd = document.getElementById('lx-dd-firms');
-    if (st.p === 'all') {
-      if (dd) dd.style.display = 'none';
-      document.getElementById('mps').textContent='Elige una practice area en Filtros para comparar las firmas rankeadas en ella.';
-      host.innerHTML='';
-      return;
-    } else {
-      if (dd) dd.style.display = 'block';
-    }
-    var p=st.p,srcs=st.s==='all'?S.map(function(_,i){return i;}):[st.s],byf={};
+    if (st.p === 'all') { document.getElementById('mps').textContent=''; host.innerHTML=''; return; }
+    var p=st.p,srcs=srcsSel(),byf={};
     function emptyRow(){return S.map(function(){return Y.map(function(){return 0;});});}
     CE.forEach(function(c){if(c[1]===p&&srcOk(c)){var k=c[0];if(!byf[k])byf[k]=emptyRow();byf[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
 
@@ -471,7 +562,7 @@ function initDashboard(F, P, CE, Y, S) {
       ks = ks.filter(function(k){ return selectedFirms.has(k); });
     }
     
-    if(!ks.length){document.getElementById('mps').textContent='Sin firmas rankeadas en esta practica con el filtro actual.';host.innerHTML='';return;}
+    if(!ks.length){document.getElementById('mps').textContent='';host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas rankeadas en esta practica con el filtro actual.</div>';return;}
     var currIdx = Y.length - 1;
     function bestAt(k){var vals=srcs.map(function(s){return (byf[k][s]||Y.map(function(){return 0;}))[currIdx];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
     ks.sort(function(a,b){var d=bestAt(a)-bestAt(b);return d||F[a].localeCompare(F[b]);});
@@ -484,9 +575,66 @@ function initDashboard(F, P, CE, Y, S) {
       return '<tr><td class="pa" title="'+F[k]+'">'+F[k]+'</td>'+cells+'</tr>';
     }).join('');
     host.innerHTML=head+body+'</tbody></table>';
-    document.getElementById('mps').innerHTML='Firmas rankeadas en <b style="font-weight:500;color:var(--text-primary)">'+P[p]+'</b>'+(st.s==='all'?'':' · '+S[st.s])+' · ordenadas por posicion '+Y[currIdx]+(ks.length>CAP?' · mostrando '+CAP+' de '+ks.length:'');}
+    document.getElementById('mps').innerHTML='Firmas rankeadas en <b style="font-weight:500;color:var(--text-primary)">'+P[p]+'</b>'+srcLabel()+' · ordenadas por posicion '+Y[currIdx]+(ks.length>CAP?' · mostrando '+CAP+' de '+ks.length:'');}
 
-  function movers(){function cnt(yy){var o={};CE.forEach(function(c){if(srcOk(c)&&pOk(c)&&tier(c,yy))o[c[0]]=(o[c[0]]||0)+1;});return o;}
+  // Pestaña Comparacion: matriz agrupada por practice area (firmas en filas, fuentes en columnas)
+  var cmpQ='';
+  function matcomp(){
+    var host=document.getElementById('matc');
+    var srcs=srcsSel();
+    var years=yrs();
+    var perSrc=years.length;
+    var totalCols=1+srcs.length*perSrc;
+    var byp={};
+    CE.forEach(function(c){
+      if(!srcOk(c))return;
+      if(selPracsC.size&&!selPracsC.has(c[1]))return;
+      if(selFirmsC.size&&!selFirmsC.has(c[0]))return;
+      var has=false;for(var i=0;i<years.length;i++){if(tier(c,years[i])){has=true;break;}}
+      if(!has)return;
+      var p=c[1],f=c[0];
+      if(!byp[p])byp[p]={};
+      if(!byp[p][f])byp[p][f]=S.map(function(){return Y.map(function(){return 0;});});
+      byp[p][f][c[2]]=Y.map(function(_,y){return tier(c,y);});
+    });
+    var q=cmpQ.replace(/\s+/g,' ').trim().toLowerCase();
+    var sortY=years[years.length-1];
+    var pks=Object.keys(byp).map(Number).sort(function(a,b){return P[a].localeCompare(P[b]);});
+    var groups=[];
+    pks.forEach(function(p){
+      var fs=Object.keys(byp[p]).map(Number);
+      if(q&&P[p].toLowerCase().indexOf(q)===-1){fs=fs.filter(function(f){return F[f].toLowerCase().indexOf(q)!==-1;});}
+      if(!fs.length)return;
+      function bestAt(f){var vals=srcs.map(function(s){return byp[p][f][s][sortY];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
+      fs.sort(function(a,b){var d=bestAt(a)-bestAt(b);return d||F[a].localeCompare(F[b]);});
+      groups.push([p,fs]);
+    });
+    var totalRows=0;groups.forEach(function(g){totalRows+=g[1].length;});
+    if(!groups.length){
+      document.getElementById('cps').textContent='';
+      host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin resultados con '+(q?'esa busqueda y ':'')+'el filtro actual.</div>';
+      return;
+    }
+    function yhSel(sep){return years.map(function(yi,idx){var yr=String(Y[yi]).slice(-2);return "<th style='width:34px;font-size:11px'"+(idx===0&&sep?" class='lx-sep'":"")+">'"+yr+"</th>";}).join('');}
+    var head='<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:170px">Practice area / Firma</th>'+srcs.map(function(s,i){return '<th'+(perSrc>1?' colspan="'+perSrc+'"':'')+' '+(i>0?'class="lx-sep" ':'')+'style="color:'+SC[s]+'">'+S[s]+'</th>';}).join('')+'</tr>'+(perSrc>1?'<tr><th></th>'+srcs.map(function(s,i){return yhSel(i>0);}).join('')+'</tr>':'')+'</thead><tbody>';
+    var CAPC=400,out=[],used=0;
+    for(var gi=0;gi<groups.length&&used<CAPC;gi++){
+      var p=groups[gi][0],fs=groups[gi][1];
+      var take=fs.length>CAPC-used?fs.slice(0,CAPC-used):fs;
+      out.push('<tr class="grp"><td colspan="'+totalCols+'"><span class="gl">'+P[p]+' <span style="font-weight:400;color:var(--text-muted)">· '+fs.length+' firma'+(fs.length===1?'':'s')+'</span></span></td></tr>');
+      take.forEach(function(f){
+        var cells=srcs.map(function(s,i){return years.map(function(yi,j){return '<td'+(j===0&&i>0?' class="lx-sep"':'')+'>'+tbadge(byp[p][f][s][yi])+'</td>';}).join('');}).join('');
+        out.push('<tr><td class="pa" title="'+F[f]+'">'+F[f]+'</td>'+cells+'</tr>');
+      });
+      used+=take.length;
+    }
+    host.innerHTML=head+out.join('')+'</tbody></table>';
+    var sub=groups.length+' practice area'+(groups.length===1?'':'s')+' · '+f2(totalRows)+' firma'+(totalRows===1?' rankeada':'s rankeadas')+srcLabel()+' · '+yrLabel();
+    if(used<totalRows)sub+=' · mostrando '+used+' — usa el buscador o afina filtros';
+    document.getElementById('cps').textContent=sub;
+  }
+
+  function movers(){function cnt(yy){var o={};CE.forEach(function(c){if(srcOk(c)&&tier(c,yy))o[c[0]]=(o[c[0]]||0)+1;});return o;}
     var prevIdx = Math.max(0, Y.length - 2);
     var currIdx = Y.length - 1;
     document.getElementById('mov-title').innerHTML = 'Movimientos ' + Y[prevIdx] + ' &rarr; ' + Y[currIdx];
@@ -497,127 +645,135 @@ function initDashboard(F, P, CE, Y, S) {
     function h(l,p){return l.length?l.map(function(x){return '<div class="r"><span>'+F[x[0]]+'</span><span style="color:'+(p?'var(--text-success)':'var(--text-danger)')+';font-weight:500">'+(x[1]>0?'+':'')+x[1]+'</span></div>';}).join(''):'<div class="lx-note">Sin cambios</div>';}
     document.getElementById('mu').innerHTML=h(up,1);document.getElementById('md').innerHTML=h(dn,0);}
 
-  function table(){var rs=[];CE.forEach(function(c){if(srcOk(c)&&pOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v)rs.push([Y[y],c[2],c[0],c[1],v]);});});
-    rs.sort(function(a,b){return a[4]-b[4]||F[a[2]].localeCompare(F[b[2]]);});
+  function detailRows(){var rs=[];CE.forEach(function(c){if(srcOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v)rs.push([Y[y],c[2],c[0],c[1],v]);});});
+    rs.sort(function(a,b){return a[4]-b[4]||F[a[2]].localeCompare(F[b[2]]);});return rs;}
+
+  function csvEsc(v){return '"'+String(v).replace(/"/g,'""')+'"';}
+  function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'todos';}
+  function downloadCSV(){
+    var rs=detailRows();
+    var out=[['Año','Fuente','Firma','Practice area','Tier'].map(csvEsc).join(',')];
+    rs.forEach(function(r){out.push([r[0],S[r[1]],F[r[2]],P[r[3]],r[4]].map(csvEsc).join(','));});
+    var yPart=st.ys.size===0?'todos':(st.ys.size===1?String(Y[Array.from(st.ys)[0]]):'varios');
+    var sPart=st.ss.size===0?'todas':(st.ss.size===1?slug(S[Array.from(st.ss)[0]]):'varias');
+    var name='rankings_'+slug(lastCountry)+'_'+yPart+'_'+sPart+'.csv';
+    var blob=new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  }
+
+  function table(){var rs=detailRows();
     document.getElementById('dts').textContent=f2(rs.length)+' registros con el filtro actual';
     document.getElementById('dtb').innerHTML=rs.slice(0,60).map(function(r){return '<tr><td>'+r[0]+'</td><td>'+S[r[1]]+'</td><td class="pa" style="text-align:left" title="'+F[r[2]]+'">'+F[r[2]]+'</td><td class="pa" style="text-align:left" title="'+P[r[3]]+'">'+P[r[3]]+'</td><td>'+tbadge(r[4])+'</td></tr>';}).join('');
-    document.getElementById('dtn').textContent=rs.length>60?('Mostrando 60 de '+f2(rs.length)+'. Afina los filtros o usa una practice area.'):'';}
+    document.getElementById('dtn').textContent=rs.length>60?('Mostrando 60 de '+f2(rs.length)+'. Afina los filtros de año o fuente.'):'';}
 
-  function render(){kpis();movers();table();matp();
+  function render(){kpis();movers();table();matp();matcomp();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
-    seg('sy', yrOpts, st.y, function(v){ st.y = v; render(); });
-    seg('ss', [{l:'Todas',v:'all'}].concat(S.map(function(name,i){return {l:name,v:i};})),st.s,function(v){st.s=v;render();});}
+    seg('sy', yrOpts, function(v){return v==='all'?st.ys.size===0:st.ys.has(v);}, function(v){
+      if(v==='all')st.ys=new Set();
+      else{if(st.ys.has(v))st.ys.delete(v);else st.ys.add(v);if(st.ys.size===Y.length)st.ys=new Set();}
+      render();});
+    seg('ss', [{l:'Todas',v:'all'}].concat(S.map(function(name,i){return {l:name,v:i};})), function(v){return v==='all'?st.ss.size===0:st.ss.has(v);}, function(v){
+      if(v==='all')st.ss=new Set();
+      else{if(st.ss.has(v))st.ss.delete(v);else st.ss.add(v);if(st.ss.size===S.length)st.ss=new Set();}
+      render();});}
   function renderFirm(){evo();heat();}
 
-  var sp=document.getElementById('sp');sp.innerHTML='<option value="all">Todas</option>'+P.map(function(p,i){return '<option value="'+i+'">'+p+'</option>';}).join('');
-  sp.onchange=function(){st.p=this.value==='all'?'all':+this.value;render();};
+  var sp=document.getElementById('sp');sp.innerHTML=P.map(function(p,i){return '<option value="'+i+'">'+p+'</option>';}).join('');
+  sp.onchange=function(){st.p=+this.value;lastPractice=P[st.p];matp();};
+  // Auto-seleccion: conserva la practice elegida por el usuario si existe en este pais;
+  // si no, elige la de mas rankings en el ultimo año (desempate alfabetico).
+  (function(){
+    if(lastPractice){var idx=P.indexOf(lastPractice);if(idx!==-1){st.p=idx;sp.value=String(idx);return;}}
+    var pc={},ly=Y.length-1;
+    CE.forEach(function(c){if(tier(c,ly))pc[c[1]]=(pc[c[1]]||0)+1;});
+    var pks=Object.keys(pc);
+    if(pks.length){pks.sort(function(a,b){return pc[b]-pc[a]||P[+a].localeCompare(P[+b]);});st.p=+pks[0];sp.value=pks[0];}
+    else if(P.length){st.p=0;sp.value='0';}
+  })();
 
   var sf=document.getElementById('sf');sf.innerHTML=F.map(function(f,i){return '<option value="'+i+'">'+f+'</option>';}).join('');
   sf.onchange=function(){st.f=+this.value;renderFirm();};
   (function(){var c={};CE.forEach(function(x){Y.forEach(function(_, y){if(tier(x,y))c[x[0]]=(c[x[0]]||0)+1;});});st.f=+Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];sf.value=st.f;})();
   
-  // LOGICA DEL DROPDOWN MULTI-SELECT DE COMPARACION DE FIRMAS
-  var selectedFirms = new Set();
-  function updateDropdownLabel() {
-    var btnSpan = document.querySelector('#lx-dd-btn-firms span');
-    if (selectedFirms.size === 0) {
-      btnSpan.textContent = 'Comparar: Todas';
-    } else if (selectedFirms.size === 1) {
-      var firstIdx = Array.from(selectedFirms)[0];
-      btnSpan.textContent = 'Comparar: ' + F[firstIdx];
-    } else {
-      btnSpan.textContent = 'Comparar: ' + selectedFirms.size + ' firmas';
+  // DROPDOWNS MULTI-SELECT (buscador + seleccionar todas/limpiar + checkboxes)
+  function makeDD(hostId, labelBase, items, sel, onApply) {
+    var host = document.getElementById(hostId);
+    if (!host) return;
+    host.innerHTML = '<button class="lx-dd-btn" type="button"><span></span><i class="ti ti-chevron-down" style="font-size:11px;margin-left:4px" aria-hidden="true"></i></button>'
+      + '<div class="lx-dd-menu"><input type="text" class="lx-dd-search" placeholder="Buscar...">'
+      + '<div class="lx-dd-actions"><span class="lx-dd-action-btn" data-a="all">Seleccionar todas</span><span class="lx-dd-action-btn" data-a="none">Limpiar</span></div>'
+      + '<div class="lx-dd-list"></div></div>';
+    var btn = host.querySelector('.lx-dd-btn'), lbl = btn.querySelector('span');
+    var list = host.querySelector('.lx-dd-list'), search = host.querySelector('.lx-dd-search');
+    function updateLbl() { lbl.textContent = labelBase + ': ' + (sel.size === 0 ? 'Todas' : (sel.size === 1 ? items[Array.from(sel)[0]] : sel.size + ' seleccionadas')); }
+    function rebuild() {
+      list.innerHTML = '';
+      items.forEach(function(name, idx) {
+        var label = document.createElement('label');
+        label.className = 'lx-dd-item';
+        var chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = sel.has(idx);
+        chk.onchange = function() { if (this.checked) sel.add(idx); else sel.delete(idx); updateLbl(); onApply(); };
+        var span = document.createElement('span');
+        span.textContent = name; span.title = name;
+        label.appendChild(chk); label.appendChild(span); list.appendChild(label);
+      });
+      updateLbl();
     }
-  }
-  function rebuildFirmsList() {
-    var list = document.getElementById('lx-dd-list-firms');
-    if (!list) return;
-    list.innerHTML = '';
-    F.forEach(function(firmName, idx) {
-      var label = document.createElement('label');
-      label.className = 'lx-dd-item';
-      var chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.checked = selectedFirms.has(idx);
-      chk.onchange = function() {
-        if (this.checked) {
-          selectedFirms.add(idx);
-        } else {
-          selectedFirms.delete(idx);
-        }
-        updateDropdownLabel();
-        matp();
-      };
-      var span = document.createElement('span');
-      span.textContent = firmName;
-      span.title = firmName;
-      label.appendChild(chk);
-      label.appendChild(span);
-      list.appendChild(label);
-    });
-    updateDropdownLabel();
-  }
-  
-  var ddBtn = document.getElementById('lx-dd-btn-firms');
-  if (ddBtn) {
-    ddBtn.onclick = function(e) {
+    btn.onclick = function(e) {
       e.stopPropagation();
-      document.getElementById('lx-dd-firms').classList.toggle('open');
+      var open = host.classList.contains('open');
+      document.querySelectorAll('.lx-dd.open').forEach(function(d){ d.classList.remove('open'); });
+      if (!open) host.classList.add('open');
     };
-  }
-  var ddSearch = document.getElementById('lx-dd-search-firms');
-  if (ddSearch) {
-    ddSearch.oninput = function() {
-      var query = this.value.toLowerCase().trim();
-      var items = document.querySelectorAll('#lx-dd-list-firms .lx-dd-item');
-      items.forEach(function(item) {
-        var text = item.textContent.toLowerCase();
-        if (text.indexOf(query) !== -1) {
-          item.style.display = 'flex';
-        } else {
-          item.style.display = 'none';
-        }
-      });
+    search.oninput = function() {
+      var q = this.value.toLowerCase().trim();
+      var its = list.children;
+      for (var i = 0; i < its.length; i++) { its[i].style.display = its[i].textContent.toLowerCase().indexOf(q) !== -1 ? 'flex' : 'none'; }
     };
+    host.querySelector('[data-a="all"]').onclick = function() { items.forEach(function(_, i){ sel.add(i); }); rebuild(); onApply(); };
+    host.querySelector('[data-a="none"]').onclick = function() { sel.clear(); rebuild(); onApply(); };
+    rebuild();
   }
-  var ddAll = document.getElementById('lx-dd-all-firms');
-  if (ddAll) {
-    ddAll.onclick = function() {
-      var chks = document.querySelectorAll('#lx-dd-list-firms input');
-      chks.forEach(function(c, idx) {
-        c.checked = true;
-        selectedFirms.add(idx);
-      });
-      updateDropdownLabel();
-      matp();
-    };
-  }
-  var ddNone = document.getElementById('lx-dd-none-firms');
-  if (ddNone) {
-    ddNone.onclick = function() {
-      var chks = document.querySelectorAll('#lx-dd-list-firms input');
-      chks.forEach(function(c) {
-        c.checked = false;
-      });
-      selectedFirms.clear();
-      updateDropdownLabel();
-      matp();
-    };
-  }
+  var selectedFirms = new Set();
+  var selPracsC = new Set();
+  var selFirmsC = new Set();
+  makeDD('lx-dd-firms', 'Comparar', F, selectedFirms, function(){ matp(); });
+  makeDD('lx-dd-pracs', 'Practice areas', P, selPracsC, function(){ matcomp(); });
+  makeDD('lx-dd-firms-c', 'Firmas', F, selFirmsC, function(){ matcomp(); });
   if (!window.__lxDocClick) {
     window.__lxDocClick = true;
     document.addEventListener('click', function(e) {
-      var dd = document.getElementById('lx-dd-firms');
-      if (dd && !dd.contains(e.target)) {
-        dd.classList.remove('open');
-      }
+      document.querySelectorAll('.lx-dd.open').forEach(function(dd) {
+        if (!dd.contains(e.target)) dd.classList.remove('open');
+      });
     });
   }
   
-  rebuildFirmsList();
-  render();renderFirm();
+  // Pestañas: alterna paneles y restaura la activa tras re-inits por cambio de pais
+  function setTab(t){
+    lastTab=t;
+    var bs=document.getElementById('lx-tabs').children;
+    for(var i=0;i<bs.length;i++){
+      var k=bs[i].getAttribute('data-tab'),on=(k===t);
+      bs[i].className=on?'on':'';
+      bs[i].setAttribute('aria-selected',on?'true':'false');
+      var pn=document.getElementById('lx-tab-'+k);
+      if(pn)pn.className='lx-tabpanel'+(on?' on':'');
+    }
+    if(t==='resumen'){var ch=Chart.getChart(document.getElementById('cE'));if(ch)ch.resize();}
+  }
+  (function(){var bs=document.getElementById('lx-tabs').children;for(var i=0;i<bs.length;i++){(function(b){b.onclick=function(){setTab(b.getAttribute('data-tab'));};})(bs[i]);}})();
+
+  var csvBtn=document.getElementById('lx-csv');
+  if(csvBtn)csvBtn.onclick=downloadCSV;
+
+  render();renderFirm();setTab(lastTab);
 }
 })();
 </script>
