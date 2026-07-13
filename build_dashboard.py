@@ -114,6 +114,10 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
 .lx-dd-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 
+<div style="display:flex;justify-content:flex-end;margin:0 0 6px">
+  <button id="lx-theme-toggle" type="button" class="lx-dd-btn" aria-label="Cambiar a modo oscuro" title="Cambiar tema"><i class="ti ti-moon" aria-hidden="true"></i></button>
+</div>
+
 <!-- Skeleton de Carga -->
 <div id="lx-loading" aria-busy="true" style="font-family:var(--font-sans);color:var(--text-secondary);padding:1rem 0;">
   <div class="lx-k">
@@ -209,6 +213,26 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
 (function(){
+(function(){
+  var pref=localStorage.getItem('lx-theme');
+  var dark=pref?pref==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  if(dark)document.documentElement.setAttribute('data-mode','dark');
+  var btn=document.getElementById('lx-theme-toggle');
+  if(!btn)return;
+  function paint(){
+    var isDark=document.documentElement.getAttribute('data-mode')==='dark';
+    btn.querySelector('i').className='ti ti-'+(isDark?'sun':'moon');
+    btn.setAttribute('aria-label',isDark?'Cambiar a modo claro':'Cambiar a modo oscuro');
+  }
+  paint();
+  btn.onclick=function(){
+    var isDark=document.documentElement.getAttribute('data-mode')==='dark';
+    if(isDark){document.documentElement.removeAttribute('data-mode');localStorage.setItem('lx-theme','light');}
+    else{document.documentElement.setAttribute('data-mode','dark');localStorage.setItem('lx-theme','dark');}
+    paint();
+    if(window.lxRefreshTheme)window.lxRefreshTheme();
+  };
+})();
 var CSV_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Consolidado";
 var SEG_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Segments";
 var NORM_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Normalizar";
@@ -422,6 +446,13 @@ function initDashboard(F, P, CE, Y, S) {
   var dk=dm?dm==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
   var ink=tk('--text-primary',dk?'#fff':'#111'),grid=tk('--border',dk?'#2c2c2a':'#e1e0d9');
   Chart.defaults.font.family=tk('--font-sans','sans-serif');Chart.defaults.color=tk('--text-secondary','#888');
+  window.lxRefreshTheme=function(){
+    dm=document.documentElement.getAttribute('data-mode');
+    dk=dm?dm==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+    ink=tk('--text-primary',dk?'#fff':'#111');grid=tk('--border',dk?'#2c2c2a':'#e1e0d9');
+    Chart.defaults.color=tk('--text-secondary','#888');
+    evo();
+  };
   function f2(n){return n.toLocaleString('es-PE');}
   function tier(c,y){return c[3+y];}
   function tbadge(t){if(!t)return '<span style="color:var(--text-muted)">·</span>';var c=TC[t]||TC[7];return '<span class="lx-b" style="background:'+c[0]+';color:'+c[1]+'">'+t+'</span>';}
@@ -780,7 +811,6 @@ STANDALONE = ('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
   '<h1>Rankings legales · Peru</h1>'
   '<p class="tag" id="lx-tag-title">Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250</p>'
   + CORE_RENDERED + '</div>'
-  '<script>if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.setAttribute("data-mode","dark");</script>'
   '</body></html>')
 
 open('index.html', 'w', encoding='utf-8').write(STANDALONE)
