@@ -397,6 +397,27 @@ Promise.all([
       rawCells.push({firm: firm, practice: practice, source: sourceIdx, year: year, tier: tierVal, country: country});
     }
 
+    // Unificar firmas que solo difieren en mayusculas/minusculas (ej. FERRERE vs Ferrere):
+    // se agrupan por nombre en minusculas y se muestra la mejor variante
+    // (primero la que no esta toda en mayusculas, luego la mas frecuente).
+    var firmVariants = {};
+    rawCells.forEach(function(c) {
+      var k = c.firm.toLowerCase();
+      if (!firmVariants[k]) firmVariants[k] = {};
+      firmVariants[k][c.firm] = (firmVariants[k][c.firm] || 0) + 1;
+    });
+    var firmCanonical = {};
+    Object.keys(firmVariants).forEach(function(k) {
+      var names = Object.keys(firmVariants[k]);
+      names.sort(function(a, b) {
+        var aU = a === a.toUpperCase(), bU = b === b.toUpperCase();
+        if (aU !== bU) return aU ? 1 : -1;
+        return firmVariants[k][b] - firmVariants[k][a] || a.localeCompare(b);
+      });
+      firmCanonical[k] = names[0];
+    });
+    rawCells.forEach(function(c) { c.firm = firmCanonical[c.firm.toLowerCase()]; });
+
     // Arma F/P/CE para el país elegido y (re)monta el dashboard
     function buildAndInit(countries) {
       lastCountry = countries.length === 0 ? 'todos' : (countries.length === 1 ? countries[0] : 'varios');
