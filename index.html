@@ -140,9 +140,12 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
   <div class="lx-card">
   <div class="lx-h" style="justify-content:space-between;">
     <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-users" aria-hidden="true"></i></span>Comparación de firmas por practice area</span>
-    <div class="lx-dd" id="lx-dd-firms"></div>
+    <button class="lx-dd-btn" id="lx-csv-matp" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
   </div>
-  <div class="lx-f" style="margin-bottom:.3rem"><span>Practice area</span><select id="sp"></select></div>
+  <div class="lx-c" style="margin:0 0 6px">
+    <div class="lx-f"><span>Practice area</span><div class="lx-dd left" id="lx-dd-prac-r"></div></div>
+    <div class="lx-f"><span>Firmas</span><div class="lx-dd left" id="lx-dd-firms"></div></div>
+  </div>
   <div class="lx-sub" id="mps"></div>
   <div id="matp" class="lx-scroll"></div>
   </div>
@@ -157,6 +160,7 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
 
   <div class="lx-card">
   <div class="lx-h"><span class="ic"><i class="ti ti-layout-grid" aria-hidden="true"></i></span>Evolucion por practice area</div>
+  <div class="lx-f" style="margin-bottom:.3rem"><span>Firma</span><div class="lx-dd left" id="lx-dd-firm-h"></div></div>
   <div class="lx-sub" id="hms">Tier/Band por año en cada practica. Mas oscuro = mejor posicion. · = no rankeada.</div>
   <div id="heat" class="lx-scroll"></div>
   </div>
@@ -173,7 +177,10 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
 
   <div class="lx-tabpanel" id="lx-tab-comp" role="tabpanel">
   <div class="lx-card">
-  <div class="lx-h"><span class="ic"><i class="ti ti-table-options" aria-hidden="true"></i></span>Comparación por practice area</div>
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-table-options" aria-hidden="true"></i></span>Comparación por practice area</span>
+    <button class="lx-dd-btn" id="lx-csv-comp" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
   <div class="lx-c" style="margin:0 0 6px">
     <div class="lx-f"><span>Practice areas</span><div class="lx-dd left" id="lx-dd-pracs"></div></div>
     <div class="lx-f"><span>Firmas</span><div class="lx-dd left" id="lx-dd-firms-c"></div></div>
@@ -307,10 +314,12 @@ function parseCSV(text) {
 function canonPractice(seg) {
   if (!seg) return "";
   var key = seg.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (SEGMAP[key]) return SEGMAP[key];
+  // Fallback para segmentos combinados (firma | segmento) que aun no esten en la hoja Segments
   if (key.indexOf("most in demand arbitrators") !== -1) {
-    return "Dispute Resolution: Arbitrators (individuals)";
+    return "Dispute Resolution: Most in Demand Arbitrators";
   }
-  return SEGMAP[key] || PM[key] || seg.trim();
+  return PM[key] || seg.trim();
 }
 
 function canonFirm(title) {
@@ -412,6 +421,11 @@ Promise.all([
       var fi = {}; F.forEach(function(f, idx){ fi[f] = idx; });
       var pi = {}; P.forEach(function(p, idx){ pi[p] = idx; });
 
+      // Paises por firma (una firma puede rankear en varios paises)
+      var fcSets = F.map(function(){ return new Set(); });
+      cells.forEach(function(c){ if (c.country) fcSets[fi[c.firm]].add(c.country); });
+      var FC = fcSets.map(function(s){ return Array.from(s).sort().join(', '); });
+
       var cellMap = {};
       cells.forEach(function(c){
         var k = fi[c.firm] + "_" + pi[c.practice] + "_" + c.source;
@@ -428,7 +442,7 @@ Promise.all([
         CE.push([parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2])].concat(cellMap[k]));
       });
 
-      initDashboard(F, P, CE, Y, S);
+      initDashboard(F, P, CE, Y, S, FC);
     }
 
     // Filtro de país: se construye con los valores presentes en la columna Pais al cargar,
@@ -472,9 +486,10 @@ Promise.all([
       'Error cargando los datos desde Google Sheets: ' + err.message + '</div>';
   });
 
-function initDashboard(F, P, CE, Y, S) {
+function initDashboard(F, P, CE, Y, S, FC) {
+  FC = FC || [];
   var TC={1:['#0C447C','#fff'],2:['#185FA5','#fff'],3:['#378ADD','#fff'],4:['#85B7EB','#042C53'],5:['#B5D4F4','#042C53'],6:['#CFCDBF','#2C2C2A'],7:['#B4B2A9','#2C2C2A']};
-  var st={ys:new Set([Y.length-1]), ss:new Set(), p:'all', f:0};
+  var st={ys:new Set([Y.length-1]), ss:new Set(), p:'all', f:0, fh:0};
   var cs=getComputedStyle(document.documentElement);function tk(n,d){var v=cs.getPropertyValue(n).trim();return v||d;}
   var dm=document.documentElement.getAttribute('data-mode');
   var dk=dm?dm==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
@@ -495,6 +510,13 @@ function initDashboard(F, P, CE, Y, S) {
     var w="width:34px;font-size:11px";
     return Y.map(function(y, idx){
       var yrShort = String(y).slice(-2);
+      return "<th style='"+w+"'"+(idx===0 && sep ? " class='lx-sep'" : "")+">'"+yrShort+"</th>";
+    }).join('');
+  }
+  function yhFor(years, sep){
+    var w="width:34px;font-size:11px";
+    return years.map(function(yi, idx){
+      var yrShort = String(Y[yi]).slice(-2);
       return "<th style='"+w+"'"+(idx===0 && sep ? " class='lx-sep'" : "")+">'"+yrShort+"</th>";
     }).join('');
   }
@@ -569,7 +591,7 @@ function initDashboard(F, P, CE, Y, S) {
         scales:{x:{grid:{display:false},ticks:{color:ink},border:{display:false}},y:{grid:{color:grid},ticks:{precision:0},border:{display:false},beginAtZero:true}}
       }});}
 
-  function heat(){var f=st.f;var byp={};
+  function heat(){var f=st.fh;var byp={};
     CE.forEach(function(c){if(c[0]===f){var k=c[1];if(!byp[k])byp[k]=S.map(function(){return Y.map(function(){return 0;});});byp[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
     var ks=Object.keys(byp).map(Number).sort(function(a,b){return P[a].localeCompare(P[b]);});
     if(!ks.length){document.getElementById('heat').innerHTML='<div class="lx-note">Sin rankings para esta firma.</div>';return;}
@@ -581,11 +603,19 @@ function initDashboard(F, P, CE, Y, S) {
     document.getElementById('heat').innerHTML=head+body+'</tbody></table>';
     document.getElementById('hms').innerHTML='Tier/Band de <b style="font-weight:500;color:var(--text-primary)">'+F[f]+'</b> por año y practica. Mas oscuro = mejor posicion · = no rankeada.';}
 
-  function matp(){var host=document.getElementById('matp');
-    if (st.p === 'all') { document.getElementById('mps').textContent=''; host.innerHTML=''; return; }
-    var p=st.p,srcs=srcsSel(),byf={};
-    function emptyRow(){return S.map(function(){return Y.map(function(){return 0;});});}
-    CE.forEach(function(c){if(c[1]===p&&srcOk(c)){var k=c[0];if(!byf[k])byf[k]=emptyRow();byf[k][c[2]]=Y.map(function(_, y){return tier(c,y);});}});
+  // Datos filtrados de la matriz de Resumen (respeta practice, fuente, año y firmas seleccionadas);
+  // compartido entre el render (matp) y la descarga CSV (downloadMatpCSV).
+  function matpData(){
+    if (st.p === 'all') return null;
+    var p=st.p,srcs=srcsSel(),years=yrs(),byf={};
+    function emptyRow(){return S.map(function(){return years.map(function(){return 0;});});}
+    CE.forEach(function(c){
+      if(c[1]!==p||!srcOk(c))return;
+      var vals=years.map(function(yi){return tier(c,yi);});
+      var has=false;for(var i=0;i<vals.length;i++){if(vals[i]){has=true;break;}}
+      if(!has)return;
+      var k=c[0];if(!byf[k])byf[k]=emptyRow();byf[k][c[2]]=vals;
+    });
 
     // Inyectar las firmas seleccionadas a la comparación, incluso si no tienen rankings en esta práctica
     if (typeof selectedFirms !== 'undefined' && selectedFirms.size > 0) {
@@ -595,38 +625,44 @@ function initDashboard(F, P, CE, Y, S) {
         }
       });
     }
-    
+
     var ks=Object.keys(byf).map(Number);
-    
+
     // Filtrar a mostrar sólo las seleccionadas
     if (typeof selectedFirms !== 'undefined' && selectedFirms.size > 0) {
       ks = ks.filter(function(k){ return selectedFirms.has(k); });
     }
-    
-    if(!ks.length){document.getElementById('mps').textContent='';host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas rankeadas en esta practica con el filtro actual.</div>';return;}
-    var currIdx = Y.length - 1;
-    function bestAt(k){var vals=srcs.map(function(s){return (byf[k][s]||Y.map(function(){return 0;}))[currIdx];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
+
+    var sortIdx=years.length-1;
+    function bestAt(k){var vals=srcs.map(function(s){return (byf[k][s]||years.map(function(){return 0;}))[sortIdx];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
     ks.sort(function(a,b){var d=bestAt(a)-bestAt(b);return d||F[a].localeCompare(F[b]);});
-    var CAP=40,shown=ks.slice(0,CAP);
-    var top='<th class="pa" style="text-align:left;width:150px">Firma</th>'+srcs.map(function(s,i){return '<th colspan="'+Y.length+'" '+(i>0?'class="lx-sep" ':'')+'style="color:'+SC[s]+'">'+S[s]+'</th>';}).join('');
-    var sub='<th></th>'+srcs.map(function(s,i){return yh(i>0);}).join('');
-    var head='<table class="lx-t"><thead><tr>'+top+'</tr><tr>'+sub+'</tr></thead><tbody>';
+    var hasCountry=ks.some(function(k){return FC[k];});
+    return {p:p,srcs:srcs,years:years,byf:byf,ks:ks,hasCountry:hasCountry};
+  }
+
+  function matp(){var host=document.getElementById('matp');
+    var d=matpData();
+    if(!d){document.getElementById('mps').textContent='';host.innerHTML='';return;}
+    if(!d.ks.length){document.getElementById('mps').textContent='';host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas rankeadas en esta practica con el filtro actual.</div>';return;}
+    var srcs=d.srcs,years=d.years,byf=d.byf;
+    var CAP=40,shown=d.ks.slice(0,CAP);
+    var perSrc=years.length;
+    var cTop=d.hasCountry?'<th class="pa" style="text-align:left;width:90px">País</th>':'';
+    var top='<th class="pa" style="text-align:left;width:150px">Firma</th>'+cTop+srcs.map(function(s,i){return '<th'+(perSrc>1?' colspan="'+perSrc+'"':'')+' '+(i>0?'class="lx-sep" ':'')+'style="color:'+SC[s]+'">'+S[s]+'</th>';}).join('');
+    var sub=perSrc>1?'<tr><th></th>'+(d.hasCountry?'<th></th>':'')+srcs.map(function(s,i){return yhFor(years,i>0);}).join('')+'</tr>':'';
+    var head='<table class="lx-t"><thead><tr>'+top+'</tr>'+sub+'</thead><tbody>';
     var body=shown.map(function(k){
-      var cells=srcs.map(function(s,i){var arr=byf[k][s]||Y.map(function(){return 0;});return arr.map(function(t,j){return '<td'+(j===0&&i>0?' class="lx-sep"':'')+'>'+tbadge(t)+'</td>';}).join('');}).join('');
-      return '<tr><td class="pa" title="'+F[k]+'">'+F[k]+'</td>'+cells+'</tr>';
+      var cells=srcs.map(function(s,i){var arr=byf[k][s]||years.map(function(){return 0;});return arr.map(function(t,j){return '<td'+(j===0&&i>0?' class="lx-sep"':'')+'>'+tbadge(t)+'</td>';}).join('');}).join('');
+      var cCell=d.hasCountry?'<td class="pa" style="text-align:left;color:var(--text-secondary)" title="'+(FC[k]||'')+'">'+(FC[k]||'·')+'</td>':'';
+      return '<tr><td class="pa" title="'+F[k]+'">'+F[k]+'</td>'+cCell+cells+'</tr>';
     }).join('');
     host.innerHTML=head+body+'</tbody></table>';
-    document.getElementById('mps').innerHTML='Firmas rankeadas en <b style="font-weight:500;color:var(--text-primary)">'+P[p]+'</b>'+srcLabel()+' · ordenadas por posicion '+Y[currIdx]+(ks.length>CAP?' · mostrando '+CAP+' de '+ks.length:'');}
+    document.getElementById('mps').innerHTML='Firmas rankeadas en <b style="font-weight:500;color:var(--text-primary)">'+P[d.p]+'</b>'+srcLabel()+' · ordenadas por posicion '+Y[years[years.length-1]]+(d.ks.length>CAP?' · mostrando '+CAP+' de '+d.ks.length:'');}
 
-  // Pestaña Comparacion: matriz agrupada por practice area (firmas en filas, fuentes en columnas)
-  var cmpQ='';
-  function matcomp(){
-    var host=document.getElementById('matc');
-    var srcs=srcsSel();
-    var years=yrs();
-    var perSrc=years.length;
-    var totalCols=1+srcs.length*perSrc;
-    var byp={};
+  // Pestaña Comparacion: matriz agrupada por practice area (firmas en filas, fuentes en columnas).
+  // matcompData comparte los datos filtrados entre el render (matcomp) y la descarga (downloadMatcompCSV).
+  function matcompData(){
+    var srcs=srcsSel(),years=yrs(),byp={};
     CE.forEach(function(c){
       if(!srcOk(c))return;
       if(selPracsC.size&&!selPracsC.has(c[1]))return;
@@ -638,22 +674,29 @@ function initDashboard(F, P, CE, Y, S) {
       if(!byp[p][f])byp[p][f]=S.map(function(){return Y.map(function(){return 0;});});
       byp[p][f][c[2]]=Y.map(function(_,y){return tier(c,y);});
     });
-    var q=cmpQ.replace(/\s+/g,' ').trim().toLowerCase();
     var sortY=years[years.length-1];
     var pks=Object.keys(byp).map(Number).sort(function(a,b){return P[a].localeCompare(P[b]);});
     var groups=[];
     pks.forEach(function(p){
       var fs=Object.keys(byp[p]).map(Number);
-      if(q&&P[p].toLowerCase().indexOf(q)===-1){fs=fs.filter(function(f){return F[f].toLowerCase().indexOf(q)!==-1;});}
       if(!fs.length)return;
       function bestAt(f){var vals=srcs.map(function(s){return byp[p][f][s][sortY];}).filter(function(v){return v>0;});return vals.length?Math.min.apply(null,vals):99;}
       fs.sort(function(a,b){var d=bestAt(a)-bestAt(b);return d||F[a].localeCompare(F[b]);});
       groups.push([p,fs]);
     });
     var totalRows=0;groups.forEach(function(g){totalRows+=g[1].length;});
+    return {srcs:srcs,years:years,byp:byp,groups:groups,totalRows:totalRows};
+  }
+
+  function matcomp(){
+    var host=document.getElementById('matc');
+    var d=matcompData();
+    var srcs=d.srcs,years=d.years,byp=d.byp,groups=d.groups,totalRows=d.totalRows;
+    var perSrc=years.length;
+    var totalCols=1+srcs.length*perSrc;
     if(!groups.length){
       document.getElementById('cps').textContent='';
-      host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin resultados con '+(q?'esa busqueda y ':'')+'el filtro actual.</div>';
+      host.innerHTML='<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin resultados con el filtro actual.</div>';
       return;
     }
     function yhSel(sep){return years.map(function(yi,idx){var yr=String(Y[yi]).slice(-2);return "<th style='width:34px;font-size:11px'"+(idx===0&&sep?" class='lx-sep'":"")+">'"+yr+"</th>";}).join('');}
@@ -671,7 +714,7 @@ function initDashboard(F, P, CE, Y, S) {
     }
     host.innerHTML=head+out.join('')+'</tbody></table>';
     var sub=groups.length+' practice area'+(groups.length===1?'':'s')+' · '+f2(totalRows)+' firma'+(totalRows===1?' rankeada':'s rankeadas')+srcLabel()+' · '+yrLabel();
-    if(used<totalRows)sub+=' · mostrando '+used+' — usa el buscador o afina filtros';
+    if(used<totalRows)sub+=' · mostrando '+used+' — afina los filtros';
     document.getElementById('cps').textContent=sub;
   }
 
@@ -691,17 +734,51 @@ function initDashboard(F, P, CE, Y, S) {
 
   function csvEsc(v){return '"'+String(v).replace(/"/g,'""')+'"';}
   function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'todos';}
-  function downloadCSV(){
-    var rs=detailRows();
-    var out=[['Año','Fuente','Firma','Practice area','Tier'].map(csvEsc).join(',')];
-    rs.forEach(function(r){out.push([r[0],S[r[1]],F[r[2]],P[r[3]],r[4]].map(csvEsc).join(','));});
-    var yPart=st.ys.size===0?'todos':(st.ys.size===1?String(Y[Array.from(st.ys)[0]]):'varios');
-    var sPart=st.ss.size===0?'todas':(st.ss.size===1?slug(S[Array.from(st.ss)[0]]):'varias');
-    var name='rankings_'+slug(lastCountry)+'_'+yPart+'_'+sPart+'.csv';
+  function dlBlob(out,name){
     var blob=new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8;'});
     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  }
+  function yPartName(){return st.ys.size===0?'todos':(st.ys.size===1?String(Y[Array.from(st.ys)[0]]):'varios');}
+  function sPartName(){return st.ss.size===0?'todas':(st.ss.size===1?slug(S[Array.from(st.ss)[0]]):'varias');}
+  function downloadCSV(){
+    var rs=detailRows();
+    var out=[['Año','Fuente','Firma','Practice area','Tier'].map(csvEsc).join(',')];
+    rs.forEach(function(r){out.push([r[0],S[r[1]],F[r[2]],P[r[3]],r[4]].map(csvEsc).join(','));});
+    dlBlob(out,'rankings_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
+  }
+  // Exporta la matriz "Comparación de firmas por practice area" con los filtros activos
+  // (mismas columnas visibles, sin el tope de 40 filas del render).
+  function downloadMatpCSV(){
+    var d=matpData();
+    if(!d||!d.ks.length)return;
+    var hdr=['Firma'].concat(d.hasCountry?['País']:[]);
+    d.srcs.forEach(function(s){d.years.forEach(function(yi){hdr.push(S[s]+" "+Y[yi]);});});
+    var out=[hdr.map(csvEsc).join(',')];
+    d.ks.forEach(function(k){
+      var row=[F[k]].concat(d.hasCountry?[FC[k]||'']:[]);
+      d.srcs.forEach(function(s){var arr=d.byf[k][s]||d.years.map(function(){return 0;});arr.forEach(function(t){row.push(t||'');});});
+      out.push(row.map(csvEsc).join(','));
+    });
+    dlBlob(out,'comparacion_'+slug(P[d.p])+'_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
+  }
+  // Exporta la matriz de la pestaña Comparación con los filtros activos (sin el tope de filas del render).
+  function downloadMatcompCSV(){
+    var d=matcompData();
+    if(!d.groups.length)return;
+    var hdr=['Practice area','Firma'];
+    d.srcs.forEach(function(s){d.years.forEach(function(yi){hdr.push(S[s]+' '+Y[yi]);});});
+    var out=[hdr.map(csvEsc).join(',')];
+    d.groups.forEach(function(g){
+      var p=g[0];
+      g[1].forEach(function(f){
+        var row=[P[p],F[f]];
+        d.srcs.forEach(function(s){d.years.forEach(function(yi){var t=d.byp[p][f][s][yi];row.push(t||'');});});
+        out.push(row.map(csvEsc).join(','));
+      });
+    });
+    dlBlob(out,'comparacion_areas_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
   }
 
   function table(){var rs=detailRows();
@@ -723,22 +800,22 @@ function initDashboard(F, P, CE, Y, S) {
       render();});}
   function renderFirm(){evo();heat();}
 
-  var sp=document.getElementById('sp');sp.innerHTML=P.map(function(p,i){return '<option value="'+i+'">'+p+'</option>';}).join('');
-  sp.onchange=function(){st.p=+this.value;lastPractice=P[st.p];matp();};
   // Auto-seleccion: conserva la practice elegida por el usuario si existe en este pais;
   // si no, elige la de mas rankings en el ultimo año (desempate alfabetico).
   (function(){
-    if(lastPractice){var idx=P.indexOf(lastPractice);if(idx!==-1){st.p=idx;sp.value=String(idx);return;}}
+    if(lastPractice){var idx=P.indexOf(lastPractice);if(idx!==-1){st.p=idx;return;}}
     var pc={},ly=Y.length-1;
     CE.forEach(function(c){if(tier(c,ly))pc[c[1]]=(pc[c[1]]||0)+1;});
     var pks=Object.keys(pc);
-    if(pks.length){pks.sort(function(a,b){return pc[b]-pc[a]||P[+a].localeCompare(P[+b]);});st.p=+pks[0];sp.value=pks[0];}
-    else if(P.length){st.p=0;sp.value='0';}
+    if(pks.length){pks.sort(function(a,b){return pc[b]-pc[a]||P[+a].localeCompare(P[+b]);});st.p=+pks[0];}
+    else if(P.length){st.p=0;}
   })();
+  makeDDSingle('lx-dd-prac-r', P, function(){return st.p==='all'?-1:st.p;}, function(idx){st.p=idx;lastPractice=P[idx];matp();});
 
   var sf=document.getElementById('sf');sf.innerHTML=F.map(function(f,i){return '<option value="'+i+'">'+f+'</option>';}).join('');
-  sf.onchange=function(){st.f=+this.value;renderFirm();};
-  (function(){var c={};CE.forEach(function(x){Y.forEach(function(_, y){if(tier(x,y))c[x[0]]=(c[x[0]]||0)+1;});});st.f=+Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];sf.value=st.f;})();
+  sf.onchange=function(){st.f=+this.value;evo();};
+  (function(){var c={};CE.forEach(function(x){Y.forEach(function(_, y){if(tier(x,y))c[x[0]]=(c[x[0]]||0)+1;});});st.f=+Object.keys(c).sort(function(a,b){return c[b]-c[a];})[0];sf.value=st.f;st.fh=st.f;})();
+  makeDDSingle('lx-dd-firm-h', F, function(){return st.fh;}, function(idx){st.fh=idx;heat();});
   
   // DROPDOWNS MULTI-SELECT (buscador + seleccionar todas/limpiar + checkboxes)
   function makeDD(hostId, labelBase, items, sel, onApply) {
@@ -781,10 +858,48 @@ function initDashboard(F, P, CE, Y, S) {
     host.querySelector('[data-a="none"]').onclick = function() { sel.clear(); rebuild(); onApply(); };
     rebuild();
   }
+  // DROPDOWN SINGLE-SELECT (buscador + una sola opcion elegida; mismo estilo que makeDD)
+  function makeDDSingle(hostId, items, getIdx, onPick) {
+    var host = document.getElementById(hostId);
+    if (!host) return;
+    host.innerHTML = '<button class="lx-dd-btn" type="button"><span></span><i class="ti ti-chevron-down" style="font-size:11px;margin-left:4px" aria-hidden="true"></i></button>'
+      + '<div class="lx-dd-menu"><input type="text" class="lx-dd-search" placeholder="Buscar...">'
+      + '<div class="lx-dd-list"></div></div>';
+    var btn = host.querySelector('.lx-dd-btn'), lbl = btn.querySelector('span');
+    var list = host.querySelector('.lx-dd-list'), search = host.querySelector('.lx-dd-search');
+    function updateLbl() { var i = getIdx(); lbl.textContent = (i >= 0 && items[i] !== undefined) ? items[i] : 'Seleccionar...'; }
+    function rebuild() {
+      list.innerHTML = '';
+      var cur = getIdx();
+      items.forEach(function(name, idx) {
+        var item = document.createElement('div');
+        item.className = 'lx-dd-item';
+        if (idx === cur) { item.style.background = 'var(--bg-accent)'; item.style.color = 'var(--text-accent)'; }
+        var span = document.createElement('span');
+        span.textContent = name; span.title = name;
+        item.appendChild(span);
+        item.onclick = function() { host.classList.remove('open'); onPick(idx); updateLbl(); rebuild(); };
+        list.appendChild(item);
+      });
+      updateLbl();
+    }
+    btn.onclick = function(e) {
+      e.stopPropagation();
+      var open = host.classList.contains('open');
+      document.querySelectorAll('.lx-dd.open').forEach(function(d){ d.classList.remove('open'); });
+      if (!open) host.classList.add('open');
+    };
+    search.oninput = function() {
+      var q = this.value.toLowerCase().trim();
+      var its = list.children;
+      for (var i = 0; i < its.length; i++) { its[i].style.display = its[i].textContent.toLowerCase().indexOf(q) !== -1 ? 'flex' : 'none'; }
+    };
+    rebuild();
+  }
   var selectedFirms = new Set();
   var selPracsC = new Set();
   var selFirmsC = new Set();
-  makeDD('lx-dd-firms', 'Comparar', F, selectedFirms, function(){ matp(); });
+  makeDD('lx-dd-firms', 'Firmas', F, selectedFirms, function(){ matp(); });
   makeDD('lx-dd-pracs', 'Practice areas', P, selPracsC, function(){ matcomp(); });
   makeDD('lx-dd-firms-c', 'Firmas', F, selFirmsC, function(){ matcomp(); });
   if (!window.__lxDocClick) {
@@ -813,6 +928,12 @@ function initDashboard(F, P, CE, Y, S) {
 
   var csvBtn=document.getElementById('lx-csv');
   if(csvBtn)csvBtn.onclick=downloadCSV;
+
+  var csvMatpBtn=document.getElementById('lx-csv-matp');
+  if(csvMatpBtn)csvMatpBtn.onclick=downloadMatpCSV;
+
+  var csvCompBtn=document.getElementById('lx-csv-comp');
+  if(csvCompBtn)csvCompBtn.onclick=downloadMatcompCSV;
 
   render();renderFirm();setTab(lastTab);
 }
