@@ -25,6 +25,7 @@ API = "https://api.leadersleague.com"
 COUNTRIES = {
     "uruguay": {"pais": "Uruguay", "uuid": "e952a9a8-6d5d-48b4-84fd-e4b66a6cc81e"},
     "costa-rica": {"pais": "Costa Rica", "uuid": "4dd11fac-56c4-47f8-8e08-65f9d9e9a65f"},
+    "panama": {"pais": "Panamá", "uuid": "779f7696-341c-45b6-b706-921fc84901cc"},
     "peru": {"pais": "Perú", "uuid": "a87b0025-fa37-4ec0-a246-996df3d762f8"},
 }
 

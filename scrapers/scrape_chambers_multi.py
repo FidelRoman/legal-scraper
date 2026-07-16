@@ -21,6 +21,7 @@ BASE = "https://chambers.com"
 COUNTRIES = {
     "uruguay": {"pais": "Uruguay", "loc": 226},
     "costa-rica": {"pais": "Costa Rica", "loc": 64},
+    "panama": {"pais": "Panamá", "loc": 168},
     "peru": {"pais": "Perú", "loc": 171},
 }
 

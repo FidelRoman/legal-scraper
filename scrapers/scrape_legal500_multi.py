@@ -19,6 +19,7 @@ BASE = "https://www.legal500.com"
 COUNTRIES = {
     "uruguay": "Uruguay",
     "costa-rica": "Costa Rica",
+    "panama": "Panamá",
     "peru": "Perú",
 }
 
