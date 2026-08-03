@@ -33,11 +33,6 @@
 .lx-tabs button.on{color:var(--text-accent);border-bottom-color:var(--text-accent);font-weight:600}
 .lx-tabpanel{display:none}
 .lx-tabpanel.on{display:block}
-.lx-mv{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.lx-mv>div{min-width:0}
-.lx-mv h4{font-size:13px;font-weight:500;margin:0 0 6px;display:flex;align-items:center;gap:5px}
-.lx-mv .r{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:.5px solid var(--border)}
-.lx-mv .r span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lx-note{font-size:12px;color:var(--text-muted);margin-top:8px}
 .lx-t{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
 .lx-t th{color:var(--text-secondary);font-weight:400;padding:5px 4px;border-bottom:.5px solid var(--border)}
@@ -71,7 +66,6 @@
 .lx-s{max-width:100%;overflow-x:auto}
 .lx-s button{padding:6px 9px;font-size:12px;flex:0 0 auto;white-space:nowrap}
 .lx-f select{min-width:0;width:100%}
-.lx-mv{grid-template-columns:1fr}
 .lx-tabs button{padding:7px 9px;font-size:12.5px}
 .lx-q{min-width:0;width:100%}
 }
@@ -155,14 +149,6 @@
   <div id="heat" class="lx-scroll"></div>
   </div>
 
-  <div class="lx-card">
-  <div class="lx-h"><span class="ic"><i class="ti ti-arrows-up-down" aria-hidden="true"></i></span><span id="mov-title">Movimientos</span></div>
-  <div class="lx-sub">Cambio en numero de rankings por firma (respeta fuente). Sube = mas practicas rankeadas.</div>
-  <div class="lx-mv">
-    <div><h4 style="color:var(--text-success)"><i class="ti ti-trending-up" aria-hidden="true"></i>Suben</h4><div id="mu"></div></div>
-    <div><h4 style="color:var(--text-danger)"><i class="ti ti-trending-down" aria-hidden="true"></i>Bajan</h4><div id="md"></div></div>
-  </div>
-  </div>
   </div>
 
   <div class="lx-tabpanel" id="lx-tab-comp" role="tabpanel">
@@ -729,17 +715,6 @@ function initDashboard(F, P, CE, Y, S, FC) {
     document.getElementById('cps').textContent=sub;
   }
 
-  function movers(){function cnt(yy){var o={};CE.forEach(function(c){if(srcOk(c)&&tier(c,yy))o[c[0]]=(o[c[0]]||0)+1;});return o;}
-    var prevIdx = Math.max(0, Y.length - 2);
-    var currIdx = Y.length - 1;
-    document.getElementById('mov-title').innerHTML = 'Movimientos ' + Y[prevIdx] + ' &rarr; ' + Y[currIdx];
-    var a=cnt(prevIdx),b=cnt(currIdx),ks={};Object.keys(a).forEach(function(k){ks[k]=1;});Object.keys(b).forEach(function(k){ks[k]=1;});
-    var d=Object.keys(ks).map(function(k){return [+k,(b[k]||0)-(a[k]||0)];}).filter(function(x){return x[1]!==0;});
-    var up=d.filter(function(x){return x[1]>0;}).sort(function(x,y){return y[1]-x[1];}).slice(0,8);
-    var dn=d.filter(function(x){return x[1]<0;}).sort(function(x,y){return x[1]-y[1];}).slice(0,8);
-    function h(l,p){return l.length?l.map(function(x){return '<div class="r"><span>'+F[x[0]]+'</span><span style="color:'+(p?'var(--text-success)':'var(--text-danger)')+';font-weight:500">'+(x[1]>0?'+':'')+x[1]+'</span></div>';}).join(''):'<div class="lx-note">Sin cambios</div>';}
-    document.getElementById('mu').innerHTML=h(up,1);document.getElementById('md').innerHTML=h(dn,0);}
-
   function detailRows(){var rs=[];CE.forEach(function(c){if(srcOk(c))yrs().forEach(function(y){var v=tier(c,y);if(v)rs.push([Y[y],c[2],c[0],c[1],v]);});});
     rs.sort(function(a,b){return a[4]-b[4]||F[a[2]].localeCompare(F[b[2]]);});return rs;}
 
@@ -797,7 +772,7 @@ function initDashboard(F, P, CE, Y, S, FC) {
     document.getElementById('dtb').innerHTML=rs.slice(0,60).map(function(r){return '<tr><td>'+r[0]+'</td><td>'+S[r[1]]+'</td><td class="pa" style="text-align:left" title="'+F[r[2]]+'">'+F[r[2]]+'</td><td class="pa" style="text-align:left" title="'+P[r[3]]+'">'+P[r[3]]+'</td><td>'+tbadge(r[4])+'</td></tr>';}).join('');
     document.getElementById('dtn').textContent=rs.length>60?('Mostrando 60 de '+f2(rs.length)+'. Afina los filtros de año o fuente.'):'';}
 
-  function render(){kpis();movers();table();matp();matcomp();
+  function render(){kpis();table();matp();matcomp();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
