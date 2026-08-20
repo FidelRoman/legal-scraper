@@ -190,12 +190,32 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
   <div class="lx-tabpanel" id="lx-tab-topfirms" role="tabpanel">
   <div class="lx-card">
   <div class="lx-h" style="justify-content:space-between;">
-    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-award" aria-hidden="true"></i></span>Top Firms</span>
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-star" aria-hidden="true"></i></span>Top Firms &mdash; puntaje ponderado</span>
+    <button class="lx-dd-btn" id="lx-csv-topw" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
+  <div class="lx-sub" id="tfws"></div>
+  <div id="topfw" class="lx-scroll"></div>
+  <div class="lx-note" id="tfwn"></div>
+  </div>
+
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-award" aria-hidden="true"></i></span>Top Firms &mdash; por prácticas</span>
     <button class="lx-dd-btn" id="lx-csv-top" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
   </div>
   <div class="lx-sub" id="tfs"></div>
   <div id="topf" class="lx-scroll"></div>
   <div class="lx-note" id="tfn"></div>
+  </div>
+
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-gavel" aria-hidden="true"></i></span>Top Firms por abogados rankeados (Chambers)</span>
+    <button class="lx-dd-btn" id="lx-csv-topl" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
+  <div class="lx-sub" id="tfls"></div>
+  <div id="topfl" class="lx-scroll"></div>
+  <div class="lx-note" id="tfln"></div>
   </div>
   </div>
 
@@ -242,6 +262,7 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
 var CSV_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Consolidado";
 var SEG_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Segments";
 var NORM_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Normalizar";
+var LWR_URL = "https://docs.google.com/spreadsheets/d/1vEVRL3jUO2ZFT0Dx_2ha15BYCoUGmgOHeMneacu0Vhg/gviz/tq?tqx=out:csv&sheet=Consolidado%20Lawyer";
 var PM = __PRACTICE_MAP__;
 var S = ['Legal 500', 'Chambers', 'Leaders League', 'ITR World Tax', 'Latin Lawyer 250'];
 var SC = ['#2a78d6', '#1baf7a', '#e2a100', '#d0563c', '#8a5cd6'];
@@ -296,7 +317,8 @@ function canonFirm(title) {
 Promise.all([
   fetch(CSV_URL).then(function(res) { return res.text(); }),
   fetch(SEG_URL).then(function(res) { return res.text(); }).catch(function() { return ''; }),
-  fetch(NORM_URL).then(function(res) { return res.text(); }).catch(function() { return ''; })
+  fetch(NORM_URL).then(function(res) { return res.text(); }).catch(function() { return ''; }),
+  fetch(LWR_URL).then(function(res) { return res.text(); }).catch(function() { return ''; })
 ])
   .then(function(texts) {
     // Hoja "Segments": mapa Segment -> Segment Normalized (si falla, quedan PM/original)
@@ -393,6 +415,28 @@ Promise.all([
     });
     rawCells.forEach(function(c) { c.firm = firmCanonical[c.firm.toLowerCase()]; });
 
+    // Hoja "Consolidado Lawyer": abogados rankeados (solo Chambers). El estudio va en Title.
+    var rawLawyers = [];
+    (function() {
+      var lr = parseCSV(texts[3] || '');
+      if (lr.length < 2) return;
+      var h = lr[0].map(function(x) { return x.trim(); });
+      var iy = h.indexOf('Año'); if (iy === -1) iy = 0;
+      var ip = h.indexOf('Pais'); if (ip === -1) ip = h.indexOf('País');
+      var it = h.indexOf('Tier_Lawyer'); if (it === -1) it = h.indexOf('Tier');
+      var itl = h.indexOf('Title'); if (itl === -1) itl = 4;
+      for (var i = 1; i < lr.length; i++) {
+        var row = lr[i];
+        if (row.length <= Math.max(iy, it, itl)) continue;
+        var yr = parseInt(row[iy]); if (!yr) continue;
+        var tv = parseInt(row[it]) || 0;   // categorías no numéricas -> 0 (fuera de columnas/puntaje)
+        var firm = canonFirm(row[itl]);
+        if (!firm) continue;
+        var country = (ip !== -1 && row.length > ip) ? (row[ip] || '').trim() : '';
+        rawLawyers.push({ firm: firm, tier: tv, year: yr, country: country });
+      }
+    })();
+
     // Arma F/P/CE para el país elegido y (re)monta el dashboard
     function buildAndInit(countries) {
       lastCountry = countries.length === 0 ? 'todos' : (countries.length === 1 ? countries[0] : 'varios');
@@ -428,7 +472,16 @@ Promise.all([
         CE.push([parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2])].concat(cellMap[k]));
       });
 
-      initDashboard(F, P, CE, Y, S, FC);
+      // Abogados del país elegido; unifica el nombre del estudio con las firmas rankeadas
+      var lwCountry = countries.length === 0 ? rawLawyers : rawLawyers.filter(function(c){ return countries.indexOf(c.country) !== -1; });
+      var LW = [];
+      lwCountry.forEach(function(c){
+        var yi = Y.indexOf(c.year); if (yi === -1) return;
+        var f = firmCanonical[c.firm.toLowerCase()] || c.firm;
+        LW.push({ f: f, t: c.tier, yi: yi });
+      });
+
+      initDashboard(F, P, CE, Y, S, FC, LW);
     }
 
     // Filtro de país: se construye con los valores presentes en la columna Pais al cargar,
@@ -472,8 +525,9 @@ Promise.all([
       'Error cargando los datos desde Google Sheets: ' + err.message + '</div>';
   });
 
-function initDashboard(F, P, CE, Y, S, FC) {
+function initDashboard(F, P, CE, Y, S, FC, LW) {
   FC = FC || [];
+  LW = LW || [];
   var TC={1:['#0C447C','#fff'],2:['#185FA5','#fff'],3:['#378ADD','#fff'],4:['#85B7EB','#042C53'],5:['#B5D4F4','#042C53'],6:['#CFCDBF','#2C2C2A'],7:['#B4B2A9','#2C2C2A']};
   var st={ys:new Set([Y.length-1]), ss:new Set(), p:'all', f:0, fh:0};
   var cs=getComputedStyle(document.documentElement);function tk(n,d){var v=cs.getPropertyValue(n).trim();return v||d;}
@@ -771,6 +825,31 @@ function initDashboard(F, P, CE, Y, S, FC) {
     });
     dlBlob(out,'top_firms_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
   }
+  // Exporta la tabla Top Firms por abogados rankeados (Chambers) con el filtro de año activo.
+  function downloadTopfirmsLawyersCSV(){
+    if(!LW.length)return;
+    var d=tflData();
+    if(!d.ks.length)return;
+    var tiers=[];for(var t=1;t<=LW_MAXTIER;t++)tiers.push(t);
+    var hdr=['Firma'].concat(tiers.map(function(t){return 'Tier '+t;})).concat(['Total','Puntaje']);
+    var out=[hdr.map(csvEsc).join(',')];
+    d.ks.forEach(function(f){
+      var arr=d.byf[f],total=0;
+      var row=[f].concat(tiers.map(function(t){var n=arr[t]||0;total+=n;return n;}));
+      row.push(total);
+      row.push(d.sc[f]||0);
+      out.push(row.map(csvEsc).join(','));
+    });
+    dlBlob(out,'top_firms_abogados_'+slug(lastCountry)+'_'+yPartName()+'.csv');
+  }
+  // Exporta la tabla Top Firms ponderado con los filtros activos (todas las firmas).
+  function downloadTopfirmsWeightedCSV(){
+    var rows=tfwData();
+    if(!rows.length)return;
+    var out=[['Firma','Puntaje de practicas','Rankings individuales','Puntaje ponderado'].map(csvEsc).join(',')];
+    rows.forEach(function(r){ out.push([r.firm, r.ps, r.ri, Math.round(r.w*10)/10].map(csvEsc).join(',')); });
+    dlBlob(out,'top_firms_ponderado_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
+  }
 
   function table(){var rs=detailRows();
     document.getElementById('dts').textContent=f2(rs.length)+' registros con el filtro actual';
@@ -816,7 +895,94 @@ function initDashboard(F, P, CE, Y, S, FC) {
     document.getElementById('tfn').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Afina los filtros o descarga el CSV para el listado completo.') : '';
   }
 
-  function render(){kpis();table();matp();matcomp();topfirms();
+  // Top Firms por abogados: por estudio, cuenta cuantos abogados tiene en cada Tier
+  // (datos de la hoja "Consolidado Lawyer", solo Chambers). Puntaje: Tier 1=5 ... Tier 5=1, Tier 6=0.
+  var LW_MAXTIER = 0; LW.forEach(function(r){ if (r.t > LW_MAXTIER) LW_MAXTIER = r.t; });
+  function tflData(){
+    var years = {}; yrs().forEach(function(y){ years[y] = 1; });
+    var byf = {}, sc = {};
+    LW.forEach(function(r){
+      if (!r.t) return;              // solo tiers numericos
+      if (!years[r.yi]) return;      // respeta el filtro de año
+      if (!byf[r.f]) byf[r.f] = [];
+      byf[r.f][r.t] = (byf[r.f][r.t] || 0) + 1;
+      sc[r.f] = (sc[r.f] || 0) + tfPoints(r.t);
+    });
+    var ks = Object.keys(byf);
+    ks.sort(function(a, b){
+      var d = (sc[b] || 0) - (sc[a] || 0); if (d) return d;
+      for (var t = 1; t <= LW_MAXTIER; t++) { var dd = (byf[b][t] || 0) - (byf[a][t] || 0); if (dd) return dd; }
+      return a.localeCompare(b);
+    });
+    return { ks: ks, byf: byf, sc: sc };
+  }
+  function topfirmsLawyers(){
+    var host = document.getElementById('topfl');
+    if (!host) return;
+    function empty(msg){ document.getElementById('tfls').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-gavel" aria-hidden="true"></i>' + msg + '</div>'; document.getElementById('tfln').textContent = ''; }
+    var chOn = st.ss.size === 0 || st.ss.has(1);  // Chambers = indice 1; los abogados solo vienen de Chambers
+    if (!chOn) return empty('Los abogados rankeados provienen solo de Chambers. Incluye Chambers en el filtro de Fuente para verlos.');
+    if (!LW.length) return empty('Sin datos de abogados para este pais.');
+    var d = tflData();
+    if (!d.ks.length) return empty('Sin abogados con el filtro actual.');
+    var tiers = []; for (var t = 1; t <= LW_MAXTIER; t++) tiers.push(t);
+    var CAP = 50, shown = d.ks.slice(0, CAP);
+    var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:190px">Firma</th>'
+      + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:48px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
+      + '<th style="width:52px;color:var(--text-secondary)">Total</th><th style="width:66px">Puntaje</th></tr></thead><tbody>';
+    var body = shown.map(function(f){
+      var arr = d.byf[f], total = 0;
+      var cells = tiers.map(function(t){ var n = arr[t] || 0; total += n; return '<td' + (n ? '' : ' style="color:var(--text-muted)"') + '>' + (n || '·') + '</td>'; }).join('');
+      return '<tr><td class="pa" title="' + f + '">' + f + '</td>' + cells + '<td>' + total + '</td><td style="font-weight:600;color:var(--text-accent)">' + f2(d.sc[f] || 0) + '</td></tr>';
+    }).join('');
+    host.innerHTML = head + body + '</tbody></table>';
+    document.getElementById('tfls').innerHTML = 'Estudios ordenados por puntaje de sus abogados rankeados en Chambers &mdash; Tier 1 = 5 puntos, hasta Tier 5 = 1, Tier 6 = 0 · ' + yrLabel();
+    document.getElementById('tfln').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Descarga el CSV para el listado completo.') : '';
+  }
+
+  // Top Firms ponderado: combina el puntaje de prácticas (topfirmsData, respeta año+fuente)
+  // con los rankings individuales (# de abogados de la firma en Chambers, respeta año).
+  // Puntaje ponderado = 0.7 * puntaje de prácticas + 0.3 * rankings individuales.
+  function tfwData(){
+    var fd = topfirmsData();
+    var scByName = {};
+    fd.ks.forEach(function(k){ scByName[F[k]] = fd.sc[k] || 0; });
+    var years = {}; yrs().forEach(function(y){ years[y] = 1; });
+    var lc = {};
+    LW.forEach(function(r){ if (years[r.yi]) lc[r.f] = (lc[r.f] || 0) + 1; });  // sin importar tier
+    var names = {};
+    Object.keys(scByName).forEach(function(n){ names[n] = 1; });
+    Object.keys(lc).forEach(function(n){ names[n] = 1; });
+    var rows = Object.keys(names).map(function(n){
+      var ps = scByName[n] || 0, ri = lc[n] || 0;
+      return { firm: n, ps: ps, ri: ri, w: 0.7 * ps + 0.3 * ri };
+    });
+    rows.sort(function(a, b){ return b.w - a.w || b.ps - a.ps || a.firm.localeCompare(b.firm); });
+    return rows;
+  }
+  function topfirmsWeighted(){
+    var host = document.getElementById('topfw');
+    if (!host) return;
+    var rows = tfwData();
+    if (!rows.length) { document.getElementById('tfws').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas con el filtro actual.</div>'; document.getElementById('tfwn').textContent = ''; return; }
+    var CAP = 50, shown = rows.slice(0, CAP);
+    var head = '<table class="lx-t"><thead><tr>'
+      + '<th class="pa" style="text-align:left;width:210px">Firma</th>'
+      + '<th style="width:110px;color:var(--text-secondary)">Puntaje prácticas</th>'
+      + '<th style="width:110px;color:var(--text-secondary)">Rankings individuales</th>'
+      + '<th style="width:120px">Puntaje ponderado</th></tr></thead><tbody>';
+    var body = shown.map(function(r){
+      return '<tr><td class="pa" title="' + r.firm + '">' + r.firm + '</td>'
+        + '<td>' + f2(r.ps) + '</td>'
+        + '<td>' + f2(r.ri) + '</td>'
+        + '<td style="font-weight:600;color:var(--text-accent)">' + r.w.toFixed(1) + '</td></tr>';
+    }).join('');
+    host.innerHTML = head + body + '</tbody></table>';
+    document.getElementById('tfws').innerHTML = 'Ordenadas por puntaje ponderado = 70% puntaje de prácticas + 30% rankings individuales (abogados en Chambers)' + srcLabel() + ' · ' + yrLabel();
+    document.getElementById('tfwn').textContent = rows.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(rows.length) + '. Descarga el CSV para el listado completo.') : '';
+  }
+
+  function render(){kpis();table();matp();matcomp();topfirmsWeighted();topfirms();topfirmsLawyers();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
@@ -965,8 +1131,14 @@ function initDashboard(F, P, CE, Y, S, FC) {
   var csvCompBtn=document.getElementById('lx-csv-comp');
   if(csvCompBtn)csvCompBtn.onclick=downloadMatcompCSV;
 
+  var csvTopWBtn=document.getElementById('lx-csv-topw');
+  if(csvTopWBtn)csvTopWBtn.onclick=downloadTopfirmsWeightedCSV;
+
   var csvTopBtn=document.getElementById('lx-csv-top');
   if(csvTopBtn)csvTopBtn.onclick=downloadTopfirmsCSV;
+
+  var csvTopLBtn=document.getElementById('lx-csv-topl');
+  if(csvTopLBtn)csvTopLBtn.onclick=downloadTopfirmsLawyersCSV;
 
   render();renderFirm();setTab(lastTab);
 }
