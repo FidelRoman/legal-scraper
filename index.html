@@ -8,7 +8,7 @@ body{background:var(--surface-0);margin:0;padding:24px 20px 60px;font-family:var
 .page{max-width:960px;margin:0 auto}
 h1{font-size:24px;font-weight:600;letter-spacing:-.02em;color:var(--text-primary);margin:0 0 4px}
 .tag{color:var(--text-secondary);font-size:13px;margin:0 0 8px}
-select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 8px;font-size:13px}</style></head><body><div class="page"><h1>Rankings legales · Peru</h1><p class="tag" id="lx-tag-title">Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250</p><h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250)</h2>
+select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 8px;font-size:13px}</style></head><body><div class="page"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><div><h1>Rankings legales · Peru</h1><p class="tag" id="lx-tag-title" style="margin-bottom:0">Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250</p></div><button id="lx-theme-toggle" type="button" class="lx-dd-btn" aria-label="Cambiar a modo oscuro" title="Cambiar tema" style="flex:none"><i class="ti ti-moon" aria-hidden="true"></i></button></div><h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Dashboard interactivo de rankings de estudios de abogados en Peru (Legal 500, Chambers, Leaders League, ITR World Tax y Latin Lawyer 250)</h2>
 <style>
 .lx{font-family:var(--font-sans);color:var(--text-primary);font-size:14px;line-height:1.5;padding:1rem 0}
 .lx,#lx-loading{--lx-row-alt:#f7f6f1;--lx-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 24px -20px rgba(0,0,0,.3)}
@@ -84,6 +84,9 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
 .lx-dd{position:relative;display:inline-block}
 .lx-dd-btn{display:inline-flex;align-items:center;gap:6px;height:32px;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-2);color:var(--text-primary);padding:0 10px;font-size:12.5px;cursor:pointer;outline:none;user-select:none}
 .lx-dd-btn:hover{background:var(--surface-1)}
+.lx-dd-btn[disabled]{opacity:.4;cursor:default}
+.lx-pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin-top:8px}
+.lx-pager button{height:28px;min-width:28px;padding:0 6px}
 .lx-dd-menu{display:none;position:absolute;right:0;top:100%;z-index:1000;width:250px;background:var(--surface-2);border:.5px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,0.15);padding:10px;margin-top:6px;box-sizing:border-box}
 .lx-dd.left .lx-dd-menu{left:0;right:auto}
 .lx-dd.open .lx-dd-menu{display:block}
@@ -97,10 +100,6 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
 .lx-dd-item input{margin:0;cursor:pointer}
 .lx-dd-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
-
-<div style="display:flex;justify-content:flex-end;margin:0 0 6px">
-  <button id="lx-theme-toggle" type="button" class="lx-dd-btn" aria-label="Cambiar a modo oscuro" title="Cambiar tema"><i class="ti ti-moon" aria-hidden="true"></i></button>
-</div>
 
 <!-- Skeleton de Carga -->
 <div id="lx-loading" aria-busy="true" style="font-family:var(--font-sans);color:var(--text-secondary);padding:1rem 0;">
@@ -180,7 +179,7 @@ select{height:36px;border:.5px solid var(--border-strong);border-radius:var(--ra
   <div class="lx-tabpanel" id="lx-tab-topfirms" role="tabpanel">
   <div class="lx-card">
   <div class="lx-h" style="justify-content:space-between;">
-    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-star" aria-hidden="true"></i></span>Top Firms &mdash; puntaje ponderado</span>
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-star" aria-hidden="true"></i></span>Top Firms &mdash; Puntaje Ponderado</span>
     <button class="lx-dd-btn" id="lx-csv-topw" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
   </div>
   <div class="lx-sub" id="tfws"></div>
@@ -521,6 +520,8 @@ Promise.all([
     // Filtro de país: se construye con los valores presentes en la columna Pais al cargar,
     // así que países nuevos en el sheet aparecen solos, sin regenerar el dashboard.
     var COUNTRIES = Array.from(countriesSet).sort();
+    // Por defecto arranca filtrado en Perú (si existe en los datos); si no, en Todos.
+    if (selCountries.length === 0 && COUNTRIES.indexOf('Perú') !== -1) selCountries = ['Perú'];
     if (COUNTRIES.length) {
       document.getElementById('sc-wrap').style.display = '';
       var scEl = document.getElementById('sc');
@@ -893,6 +894,21 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
   // Top Firms: por firma, cuenta en cuantos (practice area x fuente x año del filtro)
   // esta en cada Tier. Respeta los filtros de año y fuente. Con una sola fuente
   // seleccionada equivale a "en cuantas practice areas es Tier N".
+  // Paginación (20 por página) para las tablas Top Firms por prácticas y por abogados.
+  var TF_PER = 20, TFW_PER = 30, tfPage = 0, tflPage = 0, tfwPage = 0;
+  function pager(noteId, page, total, per, cb){
+    var el = document.getElementById(noteId);
+    var pages = Math.ceil(total / per) || 1;
+    if (pages <= 1) { el.textContent = total ? (f2(total) + ' firma' + (total === 1 ? '' : 's')) : ''; return; }
+    var from = page * per + 1, to = Math.min((page + 1) * per, total);
+    el.innerHTML = '<div class="lx-pager">'
+      + '<button class="lx-dd-btn" type="button" data-d="-1"' + (page <= 0 ? ' disabled' : '') + ' aria-label="Anterior"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>'
+      + '<span>' + from + '&ndash;' + to + ' de ' + f2(total) + ' · pág. ' + (page + 1) + '/' + pages + '</span>'
+      + '<button class="lx-dd-btn" type="button" data-d="1"' + (page >= pages - 1 ? ' disabled' : '') + ' aria-label="Siguiente"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>'
+      + '</div>';
+    el.querySelectorAll('button[data-d]').forEach(function(b){ b.onclick = function(){ if (b.disabled) return; cb(page + parseInt(b.getAttribute('data-d'))); }; });
+  }
+
   var TF_MAXTIER = 1;
   CE.forEach(function(c){ Y.forEach(function(_, y){ var t = tier(c, y); if (t > TF_MAXTIER) TF_MAXTIER = t; }); });
   function tfPoints(t){ return (t >= 1 && t <= 5) ? (6 - t) : 0; }  // Tier 1=5, Tier 2=4, Tier 3=3, Tier 4=2, Tier 5=1, resto 0
@@ -915,7 +931,9 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     var d = topfirmsData();
     if (!d.ks.length) { document.getElementById('tfs').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas con el filtro actual.</div>'; document.getElementById('tfn').textContent = ''; return; }
     var tiers = []; for (var t = 1; t <= TF_MAXTIER; t++) tiers.push(t);
-    var CAP = 50, shown = d.ks.slice(0, CAP);
+    var pages = Math.ceil(d.ks.length / TF_PER) || 1;
+    if (tfPage >= pages) tfPage = pages - 1; if (tfPage < 0) tfPage = 0;
+    var shown = d.ks.slice(tfPage * TF_PER, tfPage * TF_PER + TF_PER);
     var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:190px">Firma</th>'
       + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:48px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
       + '<th style="width:52px;color:var(--text-secondary)">Total</th><th style="width:66px">Puntaje</th></tr></thead><tbody>';
@@ -926,7 +944,7 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     }).join('');
     host.innerHTML = head + body + '</tbody></table>';
     document.getElementById('tfs').innerHTML = 'Firmas ordenadas por puntaje &mdash; Tier 1 = 5 puntos, Tier 2 = 4, hasta Tier 5 = 1 (cuenta cada fuente y año del filtro)' + srcLabel() + ' · ' + yrLabel();
-    document.getElementById('tfn').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Afina los filtros o descarga el CSV para el listado completo.') : '';
+    pager('tfn', tfPage, d.ks.length, TF_PER, function(np){ tfPage = np; topfirms(); });
   }
 
   // Top Firms por abogados: por estudio, cuenta cuantos abogados tiene en cada Tier
@@ -960,7 +978,9 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     var d = tflData();
     if (!d.ks.length) return empty('Sin abogados con el filtro actual.');
     var tiers = []; for (var t = 1; t <= LW_MAXTIER; t++) tiers.push(t);
-    var CAP = 50, shown = d.ks.slice(0, CAP);
+    var pages = Math.ceil(d.ks.length / TF_PER) || 1;
+    if (tflPage >= pages) tflPage = pages - 1; if (tflPage < 0) tflPage = 0;
+    var shown = d.ks.slice(tflPage * TF_PER, tflPage * TF_PER + TF_PER);
     var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:190px">Firma</th>'
       + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:48px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
       + '<th style="width:52px;color:var(--text-secondary)">Total</th><th style="width:66px">Puntaje</th></tr></thead><tbody>';
@@ -971,7 +991,7 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     }).join('');
     host.innerHTML = head + body + '</tbody></table>';
     document.getElementById('tfls').innerHTML = 'Estudios ordenados por puntaje de sus abogados rankeados en Chambers &mdash; Tier 1 = 5 puntos, hasta Tier 5 = 1, Tier 6 = 0 · ' + yrLabel();
-    document.getElementById('tfln').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Descarga el CSV para el listado completo.') : '';
+    pager('tfln', tflPage, d.ks.length, TF_PER, function(np){ tflPage = np; topfirmsLawyers(); });
   }
 
   // Top Firms ponderado: combina el puntaje de prácticas (topfirmsData, respeta año+fuente)
@@ -999,7 +1019,9 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     if (!host) return;
     var rows = tfwData();
     if (!rows.length) { document.getElementById('tfws').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas con el filtro actual.</div>'; document.getElementById('tfwn').textContent = ''; return; }
-    var CAP = 50, shown = rows.slice(0, CAP);
+    var pages = Math.ceil(rows.length / TFW_PER) || 1;
+    if (tfwPage >= pages) tfwPage = pages - 1; if (tfwPage < 0) tfwPage = 0;
+    var shown = rows.slice(tfwPage * TFW_PER, tfwPage * TFW_PER + TFW_PER);
     var head = '<table class="lx-t"><thead><tr>'
       + '<th class="pa" style="text-align:left;width:210px">Firma</th>'
       + '<th style="width:110px;color:var(--text-secondary)">Puntaje prácticas</th>'
@@ -1013,10 +1035,10 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     }).join('');
     host.innerHTML = head + body + '</tbody></table>';
     document.getElementById('tfws').innerHTML = 'Ordenadas por puntaje ponderado = 70% puntaje de prácticas + 30% rankings individuales (abogados en Chambers)' + srcLabel() + ' · ' + yrLabel();
-    document.getElementById('tfwn').textContent = rows.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(rows.length) + '. Descarga el CSV para el listado completo.') : '';
+    pager('tfwn', tfwPage, rows.length, TFW_PER, function(np){ tfwPage = np; topfirmsWeighted(); });
   }
 
-  function render(){kpis();table();matp();matcomp();topfirmsWeighted();topfirms();topfirmsLawyers();
+  function render(){tfPage=0;tflPage=0;tfwPage=0;kpis();table();matp();matcomp();topfirmsWeighted();topfirms();topfirmsLawyers();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
