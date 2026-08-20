@@ -760,12 +760,13 @@ function initDashboard(F, P, CE, Y, S, FC) {
     var d=topfirmsData();
     if(!d.ks.length)return;
     var tiers=[];for(var t=1;t<=TF_MAXTIER;t++)tiers.push(t);
-    var hdr=['Firma'].concat(tiers.map(function(t){return 'Tier '+t;})).concat(['Total']);
+    var hdr=['Firma'].concat(tiers.map(function(t){return 'Tier '+t;})).concat(['Total','Puntaje']);
     var out=[hdr.map(csvEsc).join(',')];
     d.ks.forEach(function(k){
       var arr=d.byf[k],total=0;
       var row=[F[k]].concat(tiers.map(function(t){var n=arr[t]||0;total+=n;return n;}));
       row.push(total);
+      row.push(d.sc[k]||0);
       out.push(row.map(csvEsc).join(','));
     });
     dlBlob(out,'top_firms_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
@@ -781,18 +782,20 @@ function initDashboard(F, P, CE, Y, S, FC) {
   // seleccionada equivale a "en cuantas practice areas es Tier N".
   var TF_MAXTIER = 1;
   CE.forEach(function(c){ Y.forEach(function(_, y){ var t = tier(c, y); if (t > TF_MAXTIER) TF_MAXTIER = t; }); });
+  function tfPoints(t){ return (t >= 1 && t <= 5) ? (6 - t) : 0; }  // Tier 1=5, Tier 2=4, Tier 3=3, Tier 4=2, Tier 5=1, resto 0
   function topfirmsData(){
-    var years = yrs(), byf = {};
+    var years = yrs(), byf = {}, sc = {};
     CE.forEach(function(c){
       if (!srcOk(c)) return;
-      years.forEach(function(yi){ var t = tier(c, yi); if (t) { if (!byf[c[0]]) byf[c[0]] = []; byf[c[0]][t] = (byf[c[0]][t] || 0) + 1; } });
+      years.forEach(function(yi){ var t = tier(c, yi); if (t) { if (!byf[c[0]]) byf[c[0]] = []; byf[c[0]][t] = (byf[c[0]][t] || 0) + 1; sc[c[0]] = (sc[c[0]] || 0) + tfPoints(t); } });
     });
     var ks = Object.keys(byf).map(Number);
     ks.sort(function(a, b){
-      for (var t = 1; t <= TF_MAXTIER; t++) { var d = (byf[b][t] || 0) - (byf[a][t] || 0); if (d) return d; }
+      var d = (sc[b] || 0) - (sc[a] || 0); if (d) return d;
+      for (var t = 1; t <= TF_MAXTIER; t++) { var dd = (byf[b][t] || 0) - (byf[a][t] || 0); if (dd) return dd; }
       return F[a].localeCompare(F[b]);
     });
-    return { ks: ks, byf: byf, years: years };
+    return { ks: ks, byf: byf, years: years, sc: sc };
   }
   function topfirms(){
     var host = document.getElementById('topf');
@@ -800,16 +803,16 @@ function initDashboard(F, P, CE, Y, S, FC) {
     if (!d.ks.length) { document.getElementById('tfs').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas con el filtro actual.</div>'; document.getElementById('tfn').textContent = ''; return; }
     var tiers = []; for (var t = 1; t <= TF_MAXTIER; t++) tiers.push(t);
     var CAP = 50, shown = d.ks.slice(0, CAP);
-    var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:200px">Firma</th>'
-      + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:52px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
-      + '<th style="width:54px;color:var(--text-secondary)">Total</th></tr></thead><tbody>';
+    var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:190px">Firma</th>'
+      + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:48px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
+      + '<th style="width:52px;color:var(--text-secondary)">Total</th><th style="width:66px">Puntaje</th></tr></thead><tbody>';
     var body = shown.map(function(k){
       var arr = d.byf[k], total = 0;
       var cells = tiers.map(function(t){ var n = arr[t] || 0; total += n; return '<td' + (n ? '' : ' style="color:var(--text-muted)"') + '>' + (n || '·') + '</td>'; }).join('');
-      return '<tr><td class="pa" title="' + F[k] + '">' + F[k] + '</td>' + cells + '<td style="font-weight:600">' + total + '</td></tr>';
+      return '<tr><td class="pa" title="' + F[k] + '">' + F[k] + '</td>' + cells + '<td>' + total + '</td><td style="font-weight:600;color:var(--text-accent)">' + f2(d.sc[k] || 0) + '</td></tr>';
     }).join('');
     host.innerHTML = head + body + '</tbody></table>';
-    document.getElementById('tfs').innerHTML = 'Firmas ordenadas por segmentos en Tier 1, luego Tier 2&hellip; (cuenta cada fuente y año del filtro)' + srcLabel() + ' · ' + yrLabel();
+    document.getElementById('tfs').innerHTML = 'Firmas ordenadas por puntaje &mdash; Tier 1 = 5 puntos, Tier 2 = 4, hasta Tier 5 = 1 (cuenta cada fuente y año del filtro)' + srcLabel() + ' · ' + yrLabel();
     document.getElementById('tfn').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Afina los filtros o descarga el CSV para el listado completo.') : '';
   }
 
