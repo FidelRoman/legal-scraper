@@ -131,6 +131,7 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
     <div class="lx-tabs" id="lx-tabs" role="tablist" aria-label="Secciones del dashboard">
       <button data-tab="resumen" role="tab" aria-selected="true" class="on"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Resumen</button>
       <button data-tab="comp" role="tab" aria-selected="false"><i class="ti ti-table-options" aria-hidden="true"></i>Comparación</button>
+      <button data-tab="topfirms" role="tab" aria-selected="false"><i class="ti ti-award" aria-hidden="true"></i>Top Firms</button>
       <button data-tab="detalle" role="tab" aria-selected="false"><i class="ti ti-table" aria-hidden="true"></i>Detalle</button>
     </div>
     <div class="lx-c">
@@ -183,6 +184,18 @@ CORE = r'''<h2 class="sr-only" id="sr-title" style="position:absolute;width:1px;
   </div>
   <div class="lx-sub" id="cps"></div>
   <div id="matc" class="lx-scroll"></div>
+  </div>
+  </div>
+
+  <div class="lx-tabpanel" id="lx-tab-topfirms" role="tabpanel">
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-award" aria-hidden="true"></i></span>Top Firms</span>
+    <button class="lx-dd-btn" id="lx-csv-top" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
+  <div class="lx-sub" id="tfs"></div>
+  <div id="topf" class="lx-scroll"></div>
+  <div class="lx-note" id="tfn"></div>
   </div>
   </div>
 
@@ -742,13 +755,65 @@ function initDashboard(F, P, CE, Y, S, FC) {
     });
     dlBlob(out,'comparacion_areas_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
   }
+  // Exporta la tabla Top Firms con los filtros activos (todas las firmas, sin el tope de 50 filas).
+  function downloadTopfirmsCSV(){
+    var d=topfirmsData();
+    if(!d.ks.length)return;
+    var tiers=[];for(var t=1;t<=TF_MAXTIER;t++)tiers.push(t);
+    var hdr=['Firma'].concat(tiers.map(function(t){return 'Tier '+t;})).concat(['Total']);
+    var out=[hdr.map(csvEsc).join(',')];
+    d.ks.forEach(function(k){
+      var arr=d.byf[k],total=0;
+      var row=[F[k]].concat(tiers.map(function(t){var n=arr[t]||0;total+=n;return n;}));
+      row.push(total);
+      out.push(row.map(csvEsc).join(','));
+    });
+    dlBlob(out,'top_firms_'+slug(lastCountry)+'_'+yPartName()+'_'+sPartName()+'.csv');
+  }
 
   function table(){var rs=detailRows();
     document.getElementById('dts').textContent=f2(rs.length)+' registros con el filtro actual';
     document.getElementById('dtb').innerHTML=rs.slice(0,60).map(function(r){return '<tr><td>'+r[0]+'</td><td>'+S[r[1]]+'</td><td class="pa" style="text-align:left" title="'+F[r[2]]+'">'+F[r[2]]+'</td><td class="pa" style="text-align:left" title="'+P[r[3]]+'">'+P[r[3]]+'</td><td>'+tbadge(r[4])+'</td></tr>';}).join('');
     document.getElementById('dtn').textContent=rs.length>60?('Mostrando 60 de '+f2(rs.length)+'. Afina los filtros de año o fuente.'):'';}
 
-  function render(){kpis();table();matp();matcomp();
+  // Top Firms: por firma, cuenta en cuantos (practice area x fuente x año del filtro)
+  // esta en cada Tier. Respeta los filtros de año y fuente. Con una sola fuente
+  // seleccionada equivale a "en cuantas practice areas es Tier N".
+  var TF_MAXTIER = 1;
+  CE.forEach(function(c){ Y.forEach(function(_, y){ var t = tier(c, y); if (t > TF_MAXTIER) TF_MAXTIER = t; }); });
+  function topfirmsData(){
+    var years = yrs(), byf = {};
+    CE.forEach(function(c){
+      if (!srcOk(c)) return;
+      years.forEach(function(yi){ var t = tier(c, yi); if (t) { if (!byf[c[0]]) byf[c[0]] = []; byf[c[0]][t] = (byf[c[0]][t] || 0) + 1; } });
+    });
+    var ks = Object.keys(byf).map(Number);
+    ks.sort(function(a, b){
+      for (var t = 1; t <= TF_MAXTIER; t++) { var d = (byf[b][t] || 0) - (byf[a][t] || 0); if (d) return d; }
+      return F[a].localeCompare(F[b]);
+    });
+    return { ks: ks, byf: byf, years: years };
+  }
+  function topfirms(){
+    var host = document.getElementById('topf');
+    var d = topfirmsData();
+    if (!d.ks.length) { document.getElementById('tfs').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-database-search" aria-hidden="true"></i>Sin firmas con el filtro actual.</div>'; document.getElementById('tfn').textContent = ''; return; }
+    var tiers = []; for (var t = 1; t <= TF_MAXTIER; t++) tiers.push(t);
+    var CAP = 50, shown = d.ks.slice(0, CAP);
+    var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:200px">Firma</th>'
+      + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:52px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
+      + '<th style="width:54px;color:var(--text-secondary)">Total</th></tr></thead><tbody>';
+    var body = shown.map(function(k){
+      var arr = d.byf[k], total = 0;
+      var cells = tiers.map(function(t){ var n = arr[t] || 0; total += n; return '<td' + (n ? '' : ' style="color:var(--text-muted)"') + '>' + (n || '·') + '</td>'; }).join('');
+      return '<tr><td class="pa" title="' + F[k] + '">' + F[k] + '</td>' + cells + '<td style="font-weight:600">' + total + '</td></tr>';
+    }).join('');
+    host.innerHTML = head + body + '</tbody></table>';
+    document.getElementById('tfs').innerHTML = 'Firmas ordenadas por segmentos en Tier 1, luego Tier 2&hellip; (cuenta cada fuente y año del filtro)' + srcLabel() + ' · ' + yrLabel();
+    document.getElementById('tfn').textContent = d.ks.length > CAP ? ('Mostrando ' + CAP + ' de ' + f2(d.ks.length) + '. Afina los filtros o descarga el CSV para el listado completo.') : '';
+  }
+
+  function render(){kpis();table();matp();matcomp();topfirms();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
@@ -896,6 +961,9 @@ function initDashboard(F, P, CE, Y, S, FC) {
 
   var csvCompBtn=document.getElementById('lx-csv-comp');
   if(csvCompBtn)csvCompBtn.onclick=downloadMatcompCSV;
+
+  var csvTopBtn=document.getElementById('lx-csv-top');
+  if(csvTopBtn)csvTopBtn.onclick=downloadTopfirmsCSV;
 
   render();renderFirm();setTab(lastTab);
 }
