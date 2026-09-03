@@ -111,6 +111,7 @@
       <button data-tab="resumen" role="tab" aria-selected="true" class="on"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Resumen</button>
       <button data-tab="comp" role="tab" aria-selected="false"><i class="ti ti-table-options" aria-hidden="true"></i>Comparación</button>
       <button data-tab="topfirms" role="tab" aria-selected="false"><i class="ti ti-award" aria-hidden="true"></i>Top Firms</button>
+      <button data-tab="toplawyers" role="tab" aria-selected="false"><i class="ti ti-user-star" aria-hidden="true"></i>Top Lawyers</button>
       <button data-tab="detalle" role="tab" aria-selected="false"><i class="ti ti-table" aria-hidden="true"></i>Detalle</button>
     </div>
     <div class="lx-c">
@@ -195,6 +196,31 @@
   <div class="lx-sub" id="tfls"></div>
   <div id="topfl" class="lx-scroll"></div>
   <div class="lx-note" id="tfln"></div>
+  </div>
+  </div>
+
+  <div class="lx-tabpanel" id="lx-tab-toplawyers" role="tabpanel">
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-user-star" aria-hidden="true"></i></span>Top Lawyers &mdash; Puntaje</span>
+    <button class="lx-dd-btn" id="lx-csv-tl" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
+  <div class="lx-sub" id="tl-sub"></div>
+  <div id="tl-tbl" class="lx-scroll"></div>
+  <div class="lx-note" id="tl-note"></div>
+  </div>
+
+  <div class="lx-card">
+  <div class="lx-h" style="justify-content:space-between;">
+    <span style="display:inline-flex; align-items:center; gap:8px"><span class="ic"><i class="ti ti-list-details" aria-hidden="true"></i></span>Detalle de abogados</span>
+    <button class="lx-dd-btn" id="lx-csv-tld" type="button"><i class="ti ti-download" aria-hidden="true"></i><span>Descargar CSV</span></button>
+  </div>
+  <div class="lx-c" style="margin:0 0 6px">
+    <div class="lx-f"><span>Practice areas</span><div class="lx-dd left" id="lx-dd-tl-prac"></div></div>
+  </div>
+  <div class="lx-sub" id="tld-sub"></div>
+  <div id="tld-tbl" class="lx-scroll"></div>
+  <div class="lx-note" id="tld-note"></div>
   </div>
   </div>
 
@@ -448,6 +474,8 @@ Promise.all([
       var ip = h.indexOf('Pais'); if (ip === -1) ip = h.indexOf('País');
       var it = h.indexOf('Tier_Lawyer'); if (it === -1) it = h.indexOf('Tier');
       var itl = h.indexOf('Title'); if (itl === -1) itl = 4;
+      var is = h.indexOf('Segment');
+      var ilw = h.indexOf('Lawyer');
       for (var i = 1; i < lr.length; i++) {
         var row = lr[i];
         if (row.length <= Math.max(iy, it, itl)) continue;
@@ -456,7 +484,9 @@ Promise.all([
         var firm = canonFirm(row[itl]);
         if (!firm) continue;
         var country = (ip !== -1 && row.length > ip) ? (row[ip] || '').trim() : '';
-        rawLawyers.push({ firm: firm, tier: tv, year: yr, country: country });
+        var lawyer = (ilw !== -1 && row.length > ilw) ? (row[ilw] || '').trim() : '';
+        var practice = (is !== -1 && row.length > is) ? canonPractice(row[is] || '') : '';
+        rawLawyers.push({ firm: firm, tier: tv, year: yr, country: country, lawyer: lawyer, practice: practice });
       }
     })();
 
@@ -501,7 +531,7 @@ Promise.all([
       lwCountry.forEach(function(c){
         var yi = Y.indexOf(c.year); if (yi === -1) return;
         var f = firmCanonical[c.firm.toLowerCase()] || c.firm;
-        LW.push({ f: f, t: c.tier, yi: yi });
+        LW.push({ f: f, t: c.tier, yi: yi, lw: c.lawyer, p: c.practice });
       });
 
       initDashboard(F, P, CE, Y, S, FC, LW);
@@ -885,7 +915,7 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
   // esta en cada Tier. Respeta los filtros de año y fuente. Con una sola fuente
   // seleccionada equivale a "en cuantas practice areas es Tier N".
   // Paginación (20 por página) para las tablas Top Firms por prácticas y por abogados.
-  var TF_PER = 20, TFW_PER = 30, tfPage = 0, tflPage = 0, tfwPage = 0;
+  var TF_PER = 20, TFW_PER = 30, tfPage = 0, tflPage = 0, tfwPage = 0, tlPage = 0, tldPage = 0;
   function pager(noteId, page, total, per, cb){
     var el = document.getElementById(noteId);
     var pages = Math.ceil(total / per) || 1;
@@ -1028,7 +1058,110 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
     pager('tfwn', tfwPage, rows.length, TFW_PER, function(np){ tfwPage = np; topfirmsWeighted(); });
   }
 
-  function render(){tfPage=0;tflPage=0;tfwPage=0;kpis();table();matp();matcomp();topfirmsWeighted();topfirms();topfirmsLawyers();
+  // ===== Top Lawyers (hoja "Consolidado Lawyer", solo Chambers) =====
+  function chLwOk(){ return st.ss.size === 0 || st.ss.has(1); }  // Chambers = índice 1
+  // Practice areas presentes en la data de abogados (para el filtro del detalle)
+  var P_LW = (function(){ var s = {}; LW.forEach(function(r){ if (r.p) s[r.p] = 1; }); return Object.keys(s).sort(); })();
+  var plwIdx = {}; P_LW.forEach(function(p, i){ plwIdx[p] = i; });
+  var selTLPracs = new Set();
+
+  // Ranking: por abogado, cuenta en cuántas practice areas está en cada Tier + puntaje.
+  function topLawyersData(){
+    var years = {}; yrs().forEach(function(y){ years[y] = 1; });
+    var byl = {}, sc = {}, firmOf = {};
+    LW.forEach(function(r){
+      if (!r.lw || !r.t) return;      // necesita abogado y tier numérico
+      if (!years[r.yi]) return;       // respeta filtro de año
+      if (!byl[r.lw]) { byl[r.lw] = []; firmOf[r.lw] = r.f; }
+      byl[r.lw][r.t] = (byl[r.lw][r.t] || 0) + 1;
+      sc[r.lw] = (sc[r.lw] || 0) + tfPoints(r.t);
+    });
+    var ks = Object.keys(byl);
+    ks.sort(function(a, b){
+      var d = (sc[b] || 0) - (sc[a] || 0); if (d) return d;
+      for (var t = 1; t <= LW_MAXTIER; t++) { var dd = (byl[b][t] || 0) - (byl[a][t] || 0); if (dd) return dd; }
+      return a.localeCompare(b);
+    });
+    return { ks: ks, byl: byl, sc: sc, firmOf: firmOf };
+  }
+  function topLawyers(){
+    var host = document.getElementById('tl-tbl');
+    if (!host) return;
+    function empty(msg){ document.getElementById('tl-sub').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-user-star" aria-hidden="true"></i>' + msg + '</div>'; document.getElementById('tl-note').textContent = ''; }
+    if (!chLwOk()) return empty('Los abogados rankeados provienen solo de Chambers. Incluye Chambers en el filtro de Fuente para verlos.');
+    if (!LW.length) return empty('Sin datos de abogados para este país.');
+    var d = topLawyersData();
+    if (!d.ks.length) return empty('Sin abogados con el filtro actual.');
+    var tiers = []; for (var t = 1; t <= LW_MAXTIER; t++) tiers.push(t);
+    var pages = Math.ceil(d.ks.length / TF_PER) || 1;
+    if (tlPage >= pages) tlPage = pages - 1; if (tlPage < 0) tlPage = 0;
+    var shown = d.ks.slice(tlPage * TF_PER, tlPage * TF_PER + TF_PER);
+    var head = '<table class="lx-t"><thead><tr><th class="pa" style="text-align:left;width:190px">Abogado</th><th class="pa" style="text-align:left;width:170px">Firma</th>'
+      + tiers.map(function(t){ var c = TC[t] || TC[7]; return '<th style="width:44px"><span class="lx-b" style="background:' + c[0] + ';color:' + c[1] + '">' + t + '</span></th>'; }).join('')
+      + '<th style="width:50px;color:var(--text-secondary)">Total</th><th style="width:64px">Puntaje</th></tr></thead><tbody>';
+    var body = shown.map(function(lw){
+      var arr = d.byl[lw], total = 0;
+      var cells = tiers.map(function(t){ var n = arr[t] || 0; total += n; return '<td' + (n ? '' : ' style="color:var(--text-muted)"') + '>' + (n || '·') + '</td>'; }).join('');
+      return '<tr><td class="pa" title="' + lw + '">' + lw + '</td><td class="pa" title="' + d.firmOf[lw] + '">' + d.firmOf[lw] + '</td>' + cells + '<td>' + total + '</td><td style="font-weight:600;color:var(--text-accent)">' + f2(d.sc[lw] || 0) + '</td></tr>';
+    }).join('');
+    host.innerHTML = head + body + '</tbody></table>';
+    document.getElementById('tl-sub').innerHTML = 'Abogados ordenados por puntaje &mdash; Tier 1 = 5 puntos, hasta Tier 5 = 1, Tier 6 = 0 (cuenta cada practice area del año del filtro) · ' + yrLabel();
+    pager('tl-note', tlPage, d.ks.length, TF_PER, function(np){ tlPage = np; topLawyers(); });
+  }
+  // Detalle: cada ranking individual, filtrable por practice area.
+  function topLawyersDetailData(){
+    var years = {}; yrs().forEach(function(y){ years[y] = 1; });
+    var rs = [];
+    LW.forEach(function(r){
+      if (!r.lw || !r.t) return;
+      if (!years[r.yi]) return;
+      if (selTLPracs.size && !selTLPracs.has(plwIdx[r.p])) return;
+      rs.push([r.lw, r.f, r.p, r.t]);
+    });
+    rs.sort(function(a, b){ return a[3] - b[3] || a[0].localeCompare(b[0]); });
+    return rs;
+  }
+  function topLawyersDetail(){
+    var host = document.getElementById('tld-tbl');
+    if (!host) return;
+    function empty(msg){ document.getElementById('tld-sub').textContent = ''; host.innerHTML = '<div class="lx-empty"><i class="ti ti-list-details" aria-hidden="true"></i>' + msg + '</div>'; document.getElementById('tld-note').textContent = ''; }
+    if (!chLwOk()) return empty('Los abogados rankeados provienen solo de Chambers. Incluye Chambers en el filtro de Fuente para verlos.');
+    if (!LW.length) return empty('Sin datos de abogados para este país.');
+    var rs = topLawyersDetailData();
+    if (!rs.length) return empty('Sin abogados con el filtro actual.');
+    var PER = 30, pages = Math.ceil(rs.length / PER) || 1;
+    if (tldPage >= pages) tldPage = pages - 1; if (tldPage < 0) tldPage = 0;
+    var shown = rs.slice(tldPage * PER, tldPage * PER + PER);
+    var head = '<table class="lx-t" style="font-size:12.5px"><thead><tr><th class="pa" style="text-align:left;width:190px">Abogado</th><th class="pa" style="text-align:left;width:170px">Firma</th><th class="pa" style="text-align:left">Practice area</th><th style="width:44px">Tier</th></tr></thead><tbody>';
+    var body = shown.map(function(r){ return '<tr><td class="pa" title="' + r[0] + '">' + r[0] + '</td><td class="pa" title="' + r[1] + '">' + r[1] + '</td><td class="pa" title="' + r[2] + '">' + r[2] + '</td><td>' + tbadge(r[3]) + '</td></tr>'; }).join('');
+    host.innerHTML = head + body + '</tbody></table>';
+    document.getElementById('tld-sub').textContent = f2(rs.length) + ' rankings individuales con el filtro actual';
+    pager('tld-note', tldPage, rs.length, PER, function(np){ tldPage = np; topLawyersDetail(); });
+  }
+  function downloadTopLawyersCSV(){
+    if (!LW.length) return;
+    var d = topLawyersData();
+    if (!d.ks.length) return;
+    var tiers = []; for (var t = 1; t <= LW_MAXTIER; t++) tiers.push(t);
+    var hdr = ['Abogado', 'Firma'].concat(tiers.map(function(t){ return 'Tier ' + t; })).concat(['Total', 'Puntaje']);
+    var out = [hdr.map(csvEsc).join(',')];
+    d.ks.forEach(function(lw){
+      var arr = d.byl[lw], total = 0;
+      var row = [lw, d.firmOf[lw]].concat(tiers.map(function(t){ var n = arr[t] || 0; total += n; return n; }));
+      row.push(total); row.push(d.sc[lw] || 0);
+      out.push(row.map(csvEsc).join(','));
+    });
+    dlBlob(out, 'top_lawyers_' + slug(lastCountry) + '_' + yPartName() + '.csv');
+  }
+  function downloadTopLawyersDetailCSV(){
+    var rs = topLawyersDetailData();
+    if (!rs.length) return;
+    var out = [['Abogado', 'Firma', 'Practice area', 'Tier'].map(csvEsc).join(',')];
+    rs.forEach(function(r){ out.push([r[0], r[1], r[2], r[3]].map(csvEsc).join(',')); });
+    dlBlob(out, 'detalle_abogados_' + slug(lastCountry) + '_' + yPartName() + '.csv');
+  }
+
+  function render(){tfPage=0;tflPage=0;tfwPage=0;tlPage=0;tldPage=0;kpis();table();matp();matcomp();topfirmsWeighted();topfirms();topfirmsLawyers();topLawyers();topLawyersDetail();
     var yrOpts = Y.map(function(yr, idx){
       return { l: String(yr), v: idx };
     }).concat([{ l: 'Todos', v: 'all' }]);
@@ -1144,6 +1277,7 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
   makeDD('lx-dd-firms', 'Firmas', F, selectedFirms, function(){ matp(); });
   makeDD('lx-dd-pracs', 'Practice areas', P, selPracsC, function(){ matcomp(); });
   makeDD('lx-dd-firms-c', 'Firmas', F, selFirmsC, function(){ matcomp(); });
+  makeDD('lx-dd-tl-prac', 'Practice areas', P_LW, selTLPracs, function(){ tldPage = 0; topLawyersDetail(); });
   if (!window.__lxDocClick) {
     window.__lxDocClick = true;
     document.addEventListener('click', function(e) {
@@ -1185,6 +1319,11 @@ function initDashboard(F, P, CE, Y, S, FC, LW) {
 
   var csvTopLBtn=document.getElementById('lx-csv-topl');
   if(csvTopLBtn)csvTopLBtn.onclick=downloadTopfirmsLawyersCSV;
+
+  var csvTlBtn=document.getElementById('lx-csv-tl');
+  if(csvTlBtn)csvTlBtn.onclick=downloadTopLawyersCSV;
+  var csvTldBtn=document.getElementById('lx-csv-tld');
+  if(csvTldBtn)csvTldBtn.onclick=downloadTopLawyersDetailCSV;
 
   render();renderFirm();setTab(lastTab);
 }
